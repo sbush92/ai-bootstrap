@@ -6,7 +6,7 @@
 
 ## Status
 
-- **Exists:** this file, `CLAUDE.md`, the spec system (`docs/specs/`), the harness plan (`docs/harness-plan.md`), the check command, the pre-commit hook, CI, `packages/harness`, `packages/test-utils` (network guard, `cleanEnv()`), the test tiers (`docs/testing.md`), the subagents (`.claude/agents/`) and the skills (`.claude/skills/`).
+- **Exists:** this file, `CLAUDE.md`, the spec system (`docs/specs/`), the harness plan (`docs/harness-plan.md`), the check command, the pre-commit hook, CI, `packages/harness`, `packages/test-utils` (network guard, `cleanEnv()`), the test tiers (`docs/testing.md`), the subagents (`.claude/agents/`), the skills (`.claude/skills/`) and the hooks (`.claude/hooks/`, `.claude/settings.json`).
 - **Planned:** everything else, one layer per PR, in the order in `docs/harness-plan.md`. Commands below marked _planned_ do not work yet.
 
 ## Commands
@@ -21,21 +21,22 @@ grep -rn "AC-3:" packages # find the test that proves a criterion
 
 ## Architecture map
 
-| Path                               | What it is                                                                         |
-| ---------------------------------- | ---------------------------------------------------------------------------------- |
-| `AGENTS.md`                        | Project memory. Single source; `CLAUDE.md` only imports it.                        |
-| `docs/specs/`                      | Specs. `README.md` has the workflow and the index; `_template.md` is the template. |
-| `docs/harness-plan.md`             | Layer plan and the product owner's harness decisions.                              |
-| `docs/harness-bootstrap-prompt.md` | The original brief this harness follows. Reference only.                           |
-| `packages/harness/`                | Dev-only tests that check the harness config itself. See its `AGENTS.md`.          |
-| `packages/*`                       | Workspace packages. Picked up by `pnpm check` with no root config change.          |
-| `packages/test-utils/`             | Shared test helpers: network guard, `cleanEnv()`. See its `AGENTS.md`.             |
-| `docs/testing.md`                  | Test tiers, network guard, how to add a package's tests.                           |
-| `scripts/check.mjs`                | The check runner behind `pnpm check`.                                              |
-| `.github/workflows/ci.yml`         | CI: `pnpm check` and the harness drills on every PR and push to `main`.            |
-| `.claude/agents/`                  | Subagents: `planner`, `test-writer`, `implementer`, `reviewer`.                    |
-| `.claude/skills/`                  | Skills: `write-spec`, `implement-spec`, `add-package`, `open-pr`.                  |
-| `.claude/`                         | _planned:_ hooks and settings.                                                     |
+| Path                               | What it is                                                                            |
+| ---------------------------------- | ------------------------------------------------------------------------------------- |
+| `AGENTS.md`                        | Project memory. Single source; `CLAUDE.md` only imports it.                           |
+| `docs/specs/`                      | Specs. `README.md` has the workflow and the index; `_template.md` is the template.    |
+| `docs/harness-plan.md`             | Layer plan and the product owner's harness decisions.                                 |
+| `docs/harness-bootstrap-prompt.md` | The original brief this harness follows. Reference only.                              |
+| `packages/harness/`                | Dev-only tests that check the harness config itself. See its `AGENTS.md`.             |
+| `packages/*`                       | Workspace packages. Picked up by `pnpm check` with no root config change.             |
+| `packages/test-utils/`             | Shared test helpers: network guard, `cleanEnv()`. See its `AGENTS.md`.                |
+| `docs/testing.md`                  | Test tiers, network guard, how to add a package's tests.                              |
+| `scripts/check.mjs`                | The check runner behind `pnpm check`.                                                 |
+| `.github/workflows/ci.yml`         | CI: `pnpm check` and the harness drills on every PR and push to `main`.               |
+| `.claude/agents/`                  | Subagents: `planner`, `test-writer`, `implementer`, `reviewer`.                       |
+| `.claude/skills/`                  | Skills: `write-spec`, `implement-spec`, `add-package`, `open-pr`.                     |
+| `.claude/hooks/`                   | Hooks: `run.sh` launcher, `secrets-guard`, `merge-guard`, `after-edit`, `stop-check`. |
+| `.claude/settings.json`            | Registers the hooks. Permission rules come with guardrails (Layer 10).                |
 
 ## Dependency rules
 
@@ -90,7 +91,9 @@ Every cap on an agent run lives here. Change it here and where it is set, togeth
 | `implementer` maxTurns                                     | 60      | `.claude/agents/implementer.md`   |
 | `reviewer` maxTurns                                        | 30      | `.claude/agents/reviewer.md`      |
 | CI reviewer `--max-turns`                                  | planned | planned: `.github/workflows/`     |
-| Stop-check blocks per stop                                 | 1       | planned: `.claude/hooks/`         |
+| Stop-check blocks per stop                                 | 1       | `.claude/hooks/stop-check.mjs`    |
+| `after-edit` hook timeout                                  | 90 s    | `.claude/settings.json`           |
+| `stop-check` hook timeout                                  | 300 s   | `.claude/settings.json`           |
 | CI job timeout                                             | 15 min  | `.github/workflows/ci.yml`        |
 
 ## Subagents
@@ -125,7 +128,27 @@ Four skills in `.claude/skills/<name>/SKILL.md`. Spec: `docs/specs/skills.md`. E
 
 ## Hooks
 
-Planned (Layer 7).
+Four hooks in `.claude/hooks/`, registered in `.claude/settings.json`. Spec: `docs/specs/hooks.md`. They prevent accidents. They are **not a security boundary**: a determined command can get past a text check.
+
+| Hook            | Runs on                                   | Does                                                                                      | Fails         |
+| --------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------- | ------------- |
+| `secrets-guard` | PreToolUse: Read, Edit, Write, Grep, Bash | Denies `.env` and `.env.*` (not `.env.example`), and globs that could match them.         | closed (deny) |
+| `merge-guard`   | PreToolUse: Bash                          | Denies merge, auto-merge, approve, push to `main`/`master`, force-push.                   | closed (deny) |
+| `after-edit`    | PostToolUse: Edit, Write                  | Prettier on the file; `tsc` for a `.ts` under `packages/<p>/`, errors as `path:line:col`. | open (warn)   |
+| `stop-check`    | Stop                                      | Dirty tree: runs `pnpm check` and blocks the stop once if it fails.                       | open (warn)   |
+
+- Every hook runs through `.claude/hooks/run.sh <hook>`, which finds `node` without the user's profile: `HARNESS_NODE`, `PATH`, the `.nvmrc` version under fnm, nvm, asdf or Volta, then `/opt/node*/bin` and `/usr/local/bin`.
+- `HARNESS_NODE=/path/to/node` points the launcher at a node binary. `HARNESS_NODE_DIRS` is **test-only**: it replaces the fallback directories so tests can hide node.
+- No node found: the guards deny, the other two hooks warn and allow.
+- **Unlock** (a human only, if the guards break): start Claude Code with `AI_BOOTSTRAP_HOOKS=off`, or rename `.claude/settings.json` from a human's own shell or the GitHub web editor. An agent cannot set the variable: hooks inherit Claude Code's environment, not a Bash command's.
+- Known false positives: any Bash command that names `.env` outside a heredoc (write commit messages with `git commit -F - <<'EOF'`); `git push` with no refspec outside a git repo.
+- Known gaps (merge-guard does not catch):
+  - merges through `gh api --input -` or `-F query=@file`;
+  - commands inside `bash -c "…"` (quoted text is ignored by design);
+  - wrapper options with values, such as `sudo -u x gh pr merge 1`;
+  - `gh pr review --approve=true`, and lowercase `event=approve` in `gh api`;
+  - a `git push` with no refspec only checks whether the current branch is `main`; `git push --all`, or an upstream of `main` under `push.default=upstream`, is not caught.
+- Fixtures: `packages/harness/test/fixtures/hooks/`. Add a case there when a guard gets something wrong.
 
 ## Connected tools
 

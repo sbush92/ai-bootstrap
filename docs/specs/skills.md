@@ -1,5 +1,5 @@
 ---
-status: approved
+status: implemented
 phase: harness
 packages: [root, harness]
 ---
@@ -94,3 +94,7 @@ This spec was built by following implement-spec's steps by hand (the skill did n
 | Final                    | `pnpm check` passed. 1 review round; no blocking findings, so no second round was needed.                                                                                                                                                                                                                             |
 
 Open nits, left for a later change: `repoPaths` would treat a backticked scoped package name as a path; add-package names its tsconfig and Vitest config only in Read first.
+
+## Merge record
+
+- 2026-12-09: Merged in PR #6 (merge commit `1605072`). CI on `main` passed: https://github.com/sbush92/ai-bootstrap/actions/runs/48315054128
