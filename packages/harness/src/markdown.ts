@@ -55,3 +55,13 @@ export function tableUnder(markdown: string, heading: string): Array<Record<stri
     return Object.fromEntries(keys.map((k, i) => [k, values[i] ?? ""]));
   });
 }
+
+/** Text under the `##` heading named `heading`, up to the next `##` heading. Empty if absent. */
+export function sectionText(markdown: string, heading: string): string {
+  const lines = markdown.split("\n");
+  const start = lines.findIndex((l) => l.trim() === `## ${heading}`);
+  if (start === -1) return "";
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex((l) => l.startsWith("## "));
+  return (end === -1 ? rest : rest.slice(0, end)).join("\n");
+}

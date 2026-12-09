@@ -1,5 +1,5 @@
 ---
-status: approved
+status: implemented
 phase: harness
 packages: [root, test-utils, harness]
 ---
@@ -96,3 +96,8 @@ Agents need to know which kind of test proves a criterion, and their unit tests 
 | `pnpm test:e2e`                        | 7 harness drills passed in 35 s.                                                                                                                                           |
 
 **Deviation (approved by the product owner, 2026-12-09):** this container has no IPv6, so AC-4's `[::1]` case cannot get a 200 here. The test asserts a 200 when `::1` is available (as on GitHub runners), and otherwise asserts that the connection fails for a reason other than the guard. The criterion text is unchanged.
+
+## Merge record
+
+- 2026-12-09: Merged in PR #4 (merge commit `d94e790`). CI on `main` passed: https://github.com/sbush92/ai-bootstrap/actions/runs/48235096772
+- The change's own commit `118f4f6` carries the wrong message ("Record fast-feedback AC-9 and mark the spec implemented"). History on `main` is not rewritten.

@@ -33,7 +33,8 @@ grep -rn "AC-3:" packages # find the test that proves a criterion
 | `docs/testing.md`                  | Test tiers, network guard, how to add a package's tests.                           |
 | `scripts/check.mjs`                | The check runner behind `pnpm check`.                                              |
 | `.github/workflows/ci.yml`         | CI: `pnpm check` and the harness drills on every PR and push to `main`.            |
-| `.claude/`                         | _planned:_ agents, skills, hooks and settings.                                     |
+| `.claude/agents/`                  | Subagents: `planner`, `test-writer`, `implementer`, `reviewer`.                    |
+| `.claude/`                         | _planned:_ skills, hooks and settings.                                             |
 
 ## Dependency rules
 
@@ -79,18 +80,33 @@ grep -rn "AC-3:" packages # find the test that proves a criterion
 
 Every cap on an agent run lives here. Change it here and where it is set, together.
 
-| Limit                                                      | Value   | Set in                               |
-| ---------------------------------------------------------- | ------- | ------------------------------------ |
-| Review rounds with blocking findings before asking a human | 2       | this file (planned: subagents layer) |
-| CI fix rounds before asking a human                        | 2       | planned: `open-pr` skill             |
-| Subagent `maxTurns`                                        | planned | planned: `.claude/agents/*.md`       |
-| CI reviewer `--max-turns`                                  | planned | planned: `.github/workflows/`        |
-| Stop-check blocks per stop                                 | 1       | planned: `.claude/hooks/`            |
-| CI job timeout                                             | 15 min  | `.github/workflows/ci.yml`           |
+| Limit                                                      | Value   | Set in                          |
+| ---------------------------------------------------------- | ------- | ------------------------------- |
+| Review rounds with blocking findings before asking a human | 2       | this file (Subagents)           |
+| CI fix rounds before asking a human                        | 2       | planned: `open-pr` skill        |
+| `planner` maxTurns                                         | 30      | `.claude/agents/planner.md`     |
+| `test-writer` maxTurns                                     | 40      | `.claude/agents/test-writer.md` |
+| `implementer` maxTurns                                     | 60      | `.claude/agents/implementer.md` |
+| `reviewer` maxTurns                                        | 30      | `.claude/agents/reviewer.md`    |
+| CI reviewer `--max-turns`                                  | planned | planned: `.github/workflows/`   |
+| Stop-check blocks per stop                                 | 1       | planned: `.claude/hooks/`       |
+| CI job timeout                                             | 15 min  | `.github/workflows/ci.yml`      |
 
 ## Subagents
 
-Planned (Layer 5).
+Four agents in `.claude/agents/`, run by the main session in this order. Spec: `docs/specs/subagents.md`.
+
+1. `planner` (read-only): gets the approved spec path, returns a plan with an AC → test map. **A human approves the plan** before step 2.
+2. `test-writer`: gets the spec and the plan, writes failing `AC-n:` tests and shows they fail for the right reason.
+3. `implementer`: gets the spec, the plan and the test report, changes source until `pnpm check` passes. Never edits tests, fixtures or criteria.
+4. `reviewer` (read-only): gets **only** the spec path and the base ref. Never pass it a summary, the plan or your reasoning.
+
+Rules for the main session:
+
+- Subagents never start subagents. Only the main session runs them.
+- Send blocking findings back to the `implementer`, or to the `test-writer` for test gaps. After **2 review rounds** that still have blocking findings, stop and ask a human.
+- When an agent hits its `maxTurns` (see Limits), its output is partial: report it and ask before going on.
+- A report is a claim, not proof. Run `pnpm check` and read the diff yourself before telling the human it is done.
 
 ## Skills
 
