@@ -1,5 +1,5 @@
 ---
-status: approved
+status: implemented
 phase: harness
 packages: [root, harness]
 ---
@@ -90,3 +90,19 @@ One agent session plans, writes tests, implements and judges its own work. It gr
 | `pnpm test:e2e`                                         | 7 harness drills passed in 37 s.                                               |
 
 The agents themselves were not run in this PR. AC-9 runs them for real on the next layer.
+
+## Live procedure results
+
+AC-9 (2026-12-09): passed. Layer 6 (`docs/specs/skills.md`) was built through the four agents:
+
+- `planner` returned a plan with an AC → test map. The product owner approved it.
+- `test-writer`'s 8 tests failed before implementation. The main session confirmed it.
+- `implementer` made them pass without touching the tests.
+- `reviewer`, given only the spec path and base ref, found 0 blocking and 3 should-fix issues in 1 round. The test gaps went back to the `test-writer`.
+
+Details are in the skills spec's Verification section.
+
+Lessons for the first retro:
+
+- an API usage limit can stop an agent mid-run;
+- the `reviewer` cannot see untracked files through `git diff`, so the main session must say the change is uncommitted.

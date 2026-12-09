@@ -10,12 +10,12 @@ How this template's harness is built: one layer per PR, each with its own spec. 
 | 3   | Fast feedback         | fast-feedback      | `pnpm check`, pre-commit hook, CI `check` job, `packages/harness`            | —                                                                                                     |
 | 4   | Test pyramid          | test-pyramid       | `docs/testing.md`, network guard, shared `cleanEnv()`                        | Integration, e2e, fixtures and docker compose are documented as tiers for projects to add, not built. |
 | 5   | Subagents             | subagents          | `planner`, `test-writer`, `implementer`, `reviewer` + frontmatter test       | —                                                                                                     |
-| 6   | Skills                | skills             | `write-spec`, `open-pr`, `retro` + section test                              | No `add-migration` (no database).                                                                     |
+| 6   | Skills                | skills             | `write-spec`, `implement-spec`, `add-package`, `open-pr` + skill test        | No `add-migration` (no database). `retro` moves to Layer 11.                                          |
 | 7   | Hooks                 | hooks              | Launcher, secrets guard, merge guard, after-edit, stop-check + fixture suite | No migration-label rule (no database).                                                                |
 | 8   | Connected tools       | mcp                | `.mcp.json` with read-only GitHub server + parse test                        | Database, browser and Sentry deferred.                                                                |
 | 9   | PR loop               | pr-loop            | PR template, AI reviewer workflow, CODEOWNERS, ruleset instructions          | The ruleset is set by a human.                                                                        |
 | 10  | Guardrails            | guardrails         | Sandbox and permission settings, credential scan, worktree rules             | No migration review.                                                                                  |
-| 11  | Learning loop         | learning-loop      | `retro:collect`, weekly issue workflow, `docs/retros/`                       | —                                                                                                     |
+| 11  | Learning loop         | learning-loop      | `retro` skill, `retro:collect`, weekly issue workflow, `docs/retros/`        | —                                                                                                     |
 
 ## Decisions
 
