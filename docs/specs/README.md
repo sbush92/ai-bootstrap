@@ -24,16 +24,16 @@ Every change starts as a spec. Acceptance criteria become tests. Every harness l
 
 ## Status values
 
-| Status | Meaning |
-| --- | --- |
-| `draft` | Being written. Do not implement. |
-| `approved` | A human approved it. Ready to implement. |
+| Status        | Meaning                                                |
+| ------------- | ------------------------------------------------------ |
+| `draft`       | Being written. Do not implement.                       |
+| `approved`    | A human approved it. Ready to implement.               |
 | `implemented` | Merged, every criterion proven, live results recorded. |
-| `superseded` | Replaced. Link the replacement at the top. |
+| `superseded`  | Replaced. Link the replacement at the top.             |
 
 ## Index
 
-| Spec | Phase | Packages | Status |
-| --- | --- | --- | --- |
-| [harness-foundation](harness-foundation.md) | harness | root | approved (AC tests land with fast-feedback) |
-| [fast-feedback](fast-feedback.md) | harness | root, harness | approved (not started; waits for harness-foundation to merge) |
+| Spec                                        | Phase   | Packages      | Status                              |
+| ------------------------------------------- | ------- | ------------- | ----------------------------------- |
+| [harness-foundation](harness-foundation.md) | harness | root          | implemented                         |
+| [fast-feedback](fast-feedback.md)           | harness | root, harness | approved (AC-9 pending after merge) |

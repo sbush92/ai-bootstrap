@@ -6,29 +6,32 @@
 
 ## Status
 
-- **Exists:** this file, `CLAUDE.md`, the spec system (`docs/specs/`) and the harness plan (`docs/harness-plan.md`).
-- **Planned:** everything else, one layer per PR, in the order in `docs/harness-plan.md`. Commands below marked *planned* do not work yet.
+- **Exists:** this file, `CLAUDE.md`, the spec system (`docs/specs/`), the harness plan (`docs/harness-plan.md`), the check command, the pre-commit hook, CI and `packages/harness`.
+- **Planned:** everything else, one layer per PR, in the order in `docs/harness-plan.md`. Commands below marked _planned_ do not work yet.
 
 ## Commands
 
 ```sh
-pnpm install            # planned (fast-feedback): install deps; run first in a new worktree or after adding a package
-pnpm check              # planned (fast-feedback): format → lint → typecheck → unit tests, stops at first failure
-pnpm test:harness-e2e   # planned (fast-feedback): slow drills that break a throwaway package and run the real check
-grep -rn "AC-3:" packages   # find the test that proves a criterion
+pnpm install              # install deps and the pre-commit hook; run first in a new worktree and after adding a package
+pnpm check                # packages → format → lint → typecheck → test; stops at first failure (~4 s warm)
+pnpm format               # fix formatting (Prettier)
+pnpm test:harness-e2e     # slow drills (~25 s): break a throwaway copy of the repo and run the real check; also in CI
+grep -rn "AC-3:" packages # find the test that proves a criterion
 ```
 
 ## Architecture map
 
-| Path | What it is |
-| --- | --- |
-| `AGENTS.md` | Project memory. Single source; `CLAUDE.md` only imports it. |
-| `docs/specs/` | Specs. `README.md` has the workflow and the index; `_template.md` is the template. |
-| `docs/harness-plan.md` | Layer plan and the product owner's harness decisions. |
-| `docs/harness-bootstrap-prompt.md` | The original brief this harness follows. Reference only. |
-| `packages/harness/` | *planned:* dev-only tests that check the harness config itself. |
-| `.claude/` | *planned:* agents, skills, hooks and settings. |
-| `.github/` | *planned:* CI, AI reviewer, PR template, CODEOWNERS. |
+| Path                               | What it is                                                                         |
+| ---------------------------------- | ---------------------------------------------------------------------------------- |
+| `AGENTS.md`                        | Project memory. Single source; `CLAUDE.md` only imports it.                        |
+| `docs/specs/`                      | Specs. `README.md` has the workflow and the index; `_template.md` is the template. |
+| `docs/harness-plan.md`             | Layer plan and the product owner's harness decisions.                              |
+| `docs/harness-bootstrap-prompt.md` | The original brief this harness follows. Reference only.                           |
+| `packages/harness/`                | Dev-only tests that check the harness config itself. See its `AGENTS.md`.          |
+| `packages/*`                       | Workspace packages. Picked up by `pnpm check` with no root config change.          |
+| `scripts/check.mjs`                | The check runner behind `pnpm check`.                                              |
+| `.github/workflows/ci.yml`         | CI: `pnpm check` and the harness drills on every PR and push to `main`.            |
+| `.claude/`                         | _planned:_ agents, skills, hooks and settings.                                     |
 
 ## Dependency rules
 
@@ -42,13 +45,18 @@ grep -rn "AC-3:" packages   # find the test that proves a criterion
 - Tests are named after criteria: `describe('<spec-slug>')`, `it('AC-n: …')`.
 - Acceptance criteria are never renumbered.
 - One layer or feature per PR. Unrelated fixes get their own PR.
+- Every package under `packages/` has `typecheck` and `test` scripts. `pnpm check` fails naming the `package.json` if one is missing.
+- A new package needs `pnpm install` before `pnpm check`, so its dependencies and the lockfile are in place. CI installs with `--frozen-lockfile`.
+- Toolchain is pinned: Node in `.nvmrc`, pnpm in `packageManager`, dev dependencies at exact versions (`.npmrc` `save-exact`). TypeScript stays below 6.1 until typescript-eslint supports newer.
+- Slow tests are named `*.e2e.test.ts` and run in `pnpm test:harness-e2e`, not in `pnpm check`.
+- Tests that spawn git or repo scripts use `cleanEnv()` from `packages/harness/src/env.ts`.
 - This repo uses **SHA-256 object IDs**. Use `actions/checkout` v7 or later. `gh pr update-branch` may fail.
 
 ## Definition of done
 
 1. An approved spec exists and is linked from the PR.
 2. Every acceptance criterion has a named `AC-n:` test, or a recorded live procedure.
-3. `pnpm check` passes (once it exists). Its output is quoted in the PR.
+3. `pnpm check` passes. Its last line (`check: passed (…)`) is quoted in the PR.
 4. Docs that the change affects are updated (`AGENTS.md`, spec index).
 5. No secrets in the diff.
 6. Skipped checks, manual steps and human setup are listed under **Risks** in the PR.
@@ -60,20 +68,21 @@ grep -rn "AC-3:" packages   # find the test that proves a criterion
 - Never merge, approve PRs, enable auto-merge, force-push or push to `main`.
 - No destructive git (`reset --hard` on shared work, branch deletion, history rewrites) without approval.
 - Commit, push and open PRs only when the human asks.
-- Never skip the pre-commit hook (`--no-verify`).
+- Never skip the pre-commit hook (`--no-verify`, `SKIP_SIMPLE_GIT_HOOKS=1`). If it fails, fix the cause.
+- If the hook fails with `pnpm: command not found`, git was started with a bare `PATH`. Tell the human; the fix is to link `node` and `pnpm` into a directory on the bare `PATH` (for example `~/.local/bin`), or point `SIMPLE_GIT_HOOKS_RC` at a file that exports `PATH`.
 
 ## Limits
 
 Every cap on an agent run lives here. Change it here and where it is set, together.
 
-| Limit | Value | Set in |
-| --- | --- | --- |
-| Review rounds with blocking findings before asking a human | 2 | this file (planned: subagents layer) |
-| CI fix rounds before asking a human | 2 | planned: `open-pr` skill |
-| Subagent `maxTurns` | planned | planned: `.claude/agents/*.md` |
-| CI reviewer `--max-turns` | planned | planned: `.github/workflows/` |
-| Stop-check blocks per stop | 1 | planned: `.claude/hooks/` |
-| CI job timeout | 10–15 min | planned: `.github/workflows/` |
+| Limit                                                      | Value   | Set in                               |
+| ---------------------------------------------------------- | ------- | ------------------------------------ |
+| Review rounds with blocking findings before asking a human | 2       | this file (planned: subagents layer) |
+| CI fix rounds before asking a human                        | 2       | planned: `open-pr` skill             |
+| Subagent `maxTurns`                                        | planned | planned: `.claude/agents/*.md`       |
+| CI reviewer `--max-turns`                                  | planned | planned: `.github/workflows/`        |
+| Stop-check blocks per stop                                 | 1       | planned: `.claude/hooks/`            |
+| CI job timeout                                             | 15 min  | `.github/workflows/ci.yml`           |
 
 ## Subagents
 
