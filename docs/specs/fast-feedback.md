@@ -1,5 +1,5 @@
 ---
-status: approved
+status: implemented
 phase: harness
 packages: [root, harness]
 ---
@@ -59,7 +59,7 @@ None open.
 - 2026-12-09: Formatter is Prettier (default accepted).
 - 2026-12-09: Git hook tool is `simple-git-hooks` (default accepted).
 - 2026-12-09: The slow drills live in `pnpm test:harness-e2e`, outside `pnpm check` (default accepted). They run in CI.
-- 2026-12-09 (implementation, flagged in the PR for approval): `pnpm check` starts with a `packages` step that fails if a workspace package lacks a `typecheck` or `test` script. Without it, `pnpm -r run` skips such a package silently, which would break AC-6 quietly.
+- 2026-12-09 (implementation; approved by the product owner after PR #2 merged): `pnpm check` starts with a `packages` step that fails if a workspace package lacks a `typecheck` or `test` script. Without it, `pnpm -r run` skips such a package silently, which would break AC-6 quietly.
 - 2026-12-09 (implementation): TypeScript is pinned to 6.0.3, not 7.x, because typescript-eslint 8.75 supports `>=4.8.4 <6.1.0`.
 - 2026-12-09 (implementation): `docs/harness-bootstrap-prompt.md` is excluded from Prettier, so the original brief stays verbatim.
 
@@ -80,4 +80,9 @@ None open.
 
 ## Live procedure results
 
-AC-9: pending after merge.
+AC-9 (2026-12-09): passed.
+
+- Command: `gh run list --workflow ci.yml --branch main --limit 1` → `completed success`.
+- Run: https://github.com/sbush92/ai-bootstrap/actions/runs/48231421515 (push of merge commit `2d6d1d74`, PR #2).
+- Durations: install 2 s, `pnpm check` 6 s, harness drills 34 s, whole job 48 s.
+- The PR run before merge was also green: https://github.com/sbush92/ai-bootstrap/actions/runs/48231290451 (check 5 s, drills 26 s).
