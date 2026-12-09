@@ -11,20 +11,22 @@ pnpm test:e2e                                  # slow drills, from the repo root
 
 ## Map
 
-| Path                    | What it is                                                                   |
-| ----------------------- | ---------------------------------------------------------------------------- |
-| `src/repo.ts`           | `repoRoot`: absolute path of the repository root.                            |
-| `src/markdown.ts`       | Frontmatter, heading and table parsers for the docs tests.                   |
-| `src/specs.ts`          | `checkSpecIndex()`: specs index matches spec files and statuses.             |
-| `src/packages.ts`       | Package checks: network guard loaded, one `cleanEnv`, no harness imports.    |
-| `src/skills.ts`         | `checkSkills()`: skill frontmatter, sections, backticked repo paths exist.   |
-| `src/sandbox.ts`        | `copyRepo()`: throwaway copy of the repo (no `.git`, linked `node_modules`). |
-| `test/*.test.ts`        | Fast tests. Run in `pnpm check`.                                             |
-| `test/*.e2e.test.ts`    | Slow drills. Run in `pnpm test:e2e` and CI.                                  |
-| `test/hooks-helpers.ts` | `runHook()` runs `.claude/hooks/run.sh` like Claude Code; fixture loaders.   |
-| `test/fixtures/hooks/`  | Hand-written deny and allow cases for `secrets-guard` and `merge-guard`.     |
-| `vitest.config.ts`      | Fast config: excludes `*.e2e.test.ts`.                                       |
-| `vitest.e2e.config.ts`  | Drill config: long timeouts, one file at a time.                             |
+| Path                    | What it is                                                                      |
+| ----------------------- | ------------------------------------------------------------------------------- |
+| `src/repo.ts`           | `repoRoot`: absolute path of the repository root.                               |
+| `src/markdown.ts`       | Frontmatter, heading and table parsers for the docs tests.                      |
+| `src/specs.ts`          | `checkSpecIndex()`: specs index matches spec files and statuses.                |
+| `src/packages.ts`       | Package checks: network guard loaded, one `cleanEnv`, no harness imports.       |
+| `src/skills.ts`         | `checkSkills()`: skill frontmatter, sections, backticked repo paths exist.      |
+| `src/mcp.ts`            | `checkMcpConfig()`: per-server read-only rules for `.mcp.json`.                 |
+| `src/sandbox.ts`        | `copyRepo()`: throwaway copy of the repo (no `.git`, linked `node_modules`).    |
+| `test/*.test.ts`        | Fast tests. Run in `pnpm check`.                                                |
+| `test/*.e2e.test.ts`    | Slow drills. Run in `pnpm test:e2e` and CI.                                     |
+| `test/hooks-helpers.ts` | `runHook()` runs `.claude/hooks/run.sh` like Claude Code; fixture loaders.      |
+| `test/fixtures/hooks/`  | Hand-written deny and allow cases for `secrets-guard` and `merge-guard`.        |
+| `test/fixtures/mcp/`    | Hand-written good and bad `.mcp.json` configs; `cases.json` lists the bad ones. |
+| `vitest.config.ts`      | Fast config: excludes `*.e2e.test.ts`.                                          |
+| `vitest.e2e.config.ts`  | Drill config: long timeouts, one file at a time.                                |
 
 ## Specs
 
@@ -33,6 +35,7 @@ pnpm test:e2e                                  # slow drills, from the repo root
 - `docs/specs/subagents.md` → `test/agents.test.ts` (checker: `src/agents.ts`)
 - `docs/specs/skills.md` → `test/skills.test.ts` (checker: `src/skills.ts`)
 - `docs/specs/hooks.md` → `test/hooks-*.test.ts`, `test/hooks-*.e2e.test.ts` (hooks: `.claude/hooks/`)
+- `docs/specs/mcp.md` → `test/mcp.test.ts`, `test/mcp-config.test.ts` (checker: `src/mcp.ts`)
 - `docs/specs/test-pyramid.md` → `test/testing-doc.test.ts`, `test/test-config.test.ts`, `test/ci.test.ts`
 
 ## Gotchas

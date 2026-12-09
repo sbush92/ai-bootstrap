@@ -6,7 +6,7 @@
 
 ## Status
 
-- **Exists:** this file, `CLAUDE.md`, the spec system (`docs/specs/`), the harness plan (`docs/harness-plan.md`), the check command, the pre-commit hook, CI, `packages/harness`, `packages/test-utils` (network guard, `cleanEnv()`), the test tiers (`docs/testing.md`), the subagents (`.claude/agents/`), the skills (`.claude/skills/`) and the hooks (`.claude/hooks/`, `.claude/settings.json`).
+- **Exists:** this file, `CLAUDE.md`, the spec system (`docs/specs/`), the harness plan (`docs/harness-plan.md`), the check command, the pre-commit hook, CI, `packages/harness`, `packages/test-utils` (network guard, `cleanEnv()`), the test tiers (`docs/testing.md`), the subagents (`.claude/agents/`), the skills (`.claude/skills/`), the hooks (`.claude/hooks/`, `.claude/settings.json`) and the read-only GitHub MCP server (`.mcp.json`).
 - **Planned:** everything else, one layer per PR, in the order in `docs/harness-plan.md`. Commands below marked _planned_ do not work yet.
 
 ## Commands
@@ -27,6 +27,7 @@ grep -rn "AC-3:" packages # find the test that proves a criterion
 | `docs/specs/`                      | Specs. `README.md` has the workflow and the index; `_template.md` is the template.    |
 | `docs/harness-plan.md`             | Layer plan and the product owner's harness decisions.                                 |
 | `docs/harness-bootstrap-prompt.md` | The original brief this harness follows. Reference only.                              |
+| `.mcp.json`                        | MCP servers: read-only `github`. See Connected tools.                                 |
 | `packages/harness/`                | Dev-only tests that check the harness config itself. See its `AGENTS.md`.             |
 | `packages/*`                       | Workspace packages. Picked up by `pnpm check` with no root config change.             |
 | `packages/test-utils/`             | Shared test helpers: network guard, `cleanEnv()`. See its `AGENTS.md`.                |
@@ -152,7 +153,27 @@ Four hooks in `.claude/hooks/`, registered in `.claude/settings.json`. Spec: `do
 
 ## Connected tools
 
-Planned (Layer 8).
+One MCP server in `.mcp.json`. Spec: `docs/specs/mcp.md`.
+
+- `github`: GitHub's hosted MCP server. Use it to check facts about this repo: files and commits, issues, PRs, Actions runs and logs.
+- It is **read-only**: the `X-MCP-Readonly` header offers read tools only, and `X-MCP-Lockdown` limits content from untrusted users (issue and PR text can carry prompt injection).
+- Toolsets: `repos,issues,pull_requests,actions`. Nothing else.
+- Headers: the checker allows only `Authorization`, `X-MCP-Readonly`, `X-MCP-Lockdown` and `X-MCP-Toolsets`, compared ignoring case; duplicates fail.
+- Writes stay with the `gh` CLI, and only when a human asks. Never fall back to `gh` unasked for a write the MCP server cannot do.
+- Claude Code asks the human to approve the server on first use. `.claude/settings.json` does not pre-approve it.
+- A new server needs its own read-only rule set in `packages/harness/src/mcp.ts`; `checkMcpConfig()` fails a server with none.
+
+Token (human only):
+
+- A fine-grained personal access token, for this repository only, with read-only permissions: Metadata, Contents, Issues, Pull requests, Actions.
+- Load it into the shell that starts Claude Code:
+
+  ```sh
+  read -rs GITHUB_MCP_PAT && export GITHUB_MCP_PAT
+  ```
+
+- Never put the token in a file: not `.mcp.json`, not a dotfile, not `~/.bashrc`, not shell history.
+- Without `GITHUB_MCP_PAT` the server does not connect; the rest of the session works. Cloud sessions have no token and use `gh` as before.
 
 ## Pull requests
 
