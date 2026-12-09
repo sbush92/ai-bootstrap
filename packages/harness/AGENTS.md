@@ -11,18 +11,20 @@ pnpm test:e2e                                  # slow drills, from the repo root
 
 ## Map
 
-| Path                   | What it is                                                                   |
-| ---------------------- | ---------------------------------------------------------------------------- |
-| `src/repo.ts`          | `repoRoot`: absolute path of the repository root.                            |
-| `src/markdown.ts`      | Frontmatter, heading and table parsers for the docs tests.                   |
-| `src/specs.ts`         | `checkSpecIndex()`: specs index matches spec files and statuses.             |
-| `src/packages.ts`      | Package checks: network guard loaded, one `cleanEnv`, no harness imports.    |
-| `src/skills.ts`        | `checkSkills()`: skill frontmatter, sections, backticked repo paths exist.   |
-| `src/sandbox.ts`       | `copyRepo()`: throwaway copy of the repo (no `.git`, linked `node_modules`). |
-| `test/*.test.ts`       | Fast tests. Run in `pnpm check`.                                             |
-| `test/*.e2e.test.ts`   | Slow drills. Run in `pnpm test:e2e` and CI.                                  |
-| `vitest.config.ts`     | Fast config: excludes `*.e2e.test.ts`.                                       |
-| `vitest.e2e.config.ts` | Drill config: long timeouts, one file at a time.                             |
+| Path                    | What it is                                                                   |
+| ----------------------- | ---------------------------------------------------------------------------- |
+| `src/repo.ts`           | `repoRoot`: absolute path of the repository root.                            |
+| `src/markdown.ts`       | Frontmatter, heading and table parsers for the docs tests.                   |
+| `src/specs.ts`          | `checkSpecIndex()`: specs index matches spec files and statuses.             |
+| `src/packages.ts`       | Package checks: network guard loaded, one `cleanEnv`, no harness imports.    |
+| `src/skills.ts`         | `checkSkills()`: skill frontmatter, sections, backticked repo paths exist.   |
+| `src/sandbox.ts`        | `copyRepo()`: throwaway copy of the repo (no `.git`, linked `node_modules`). |
+| `test/*.test.ts`        | Fast tests. Run in `pnpm check`.                                             |
+| `test/*.e2e.test.ts`    | Slow drills. Run in `pnpm test:e2e` and CI.                                  |
+| `test/hooks-helpers.ts` | `runHook()` runs `.claude/hooks/run.sh` like Claude Code; fixture loaders.   |
+| `test/fixtures/hooks/`  | Hand-written deny and allow cases for `secrets-guard` and `merge-guard`.     |
+| `vitest.config.ts`      | Fast config: excludes `*.e2e.test.ts`.                                       |
+| `vitest.e2e.config.ts`  | Drill config: long timeouts, one file at a time.                             |
 
 ## Specs
 
@@ -30,10 +32,13 @@ pnpm test:e2e                                  # slow drills, from the repo root
 - `docs/specs/fast-feedback.md` → `test/ci.test.ts`, `test/check.e2e.test.ts`
 - `docs/specs/subagents.md` → `test/agents.test.ts` (checker: `src/agents.ts`)
 - `docs/specs/skills.md` → `test/skills.test.ts` (checker: `src/skills.ts`)
+- `docs/specs/hooks.md` → `test/hooks-*.test.ts`, `test/hooks-*.e2e.test.ts` (hooks: `.claude/hooks/`)
 - `docs/specs/test-pyramid.md` → `test/testing-doc.test.ts`, `test/test-config.test.ts`, `test/ci.test.ts`
 
 ## Gotchas
 
+- `tsconfig.json` has `allowJs` and `checkJs`, so the `.claude/hooks/*.mjs` that tests import are type-checked through their JSDoc.
+- Vitest caches transformed modules in `node_modules/.vitest-cache`. A test written before the file it imports existed can keep failing with `Cannot find module '/…'` after the file is added; run `pnpm exec vitest --clearCache` in the package.
 - Drills never break files in the real checkout. Use `copyRepo()`, and its `git()` for commits (it sets a throwaway identity and turns signing off).
 - Every child process that runs git or repo scripts gets `cleanEnv()` from `@ai-bootstrap/test-utils`. Under `git commit`, git exports `GIT_INDEX_FILE` and friends; without the cleanup a temp repo acts on the real one.
 - Fixture files in drills must already be Prettier-formatted, or the format step fails before the step under test.
