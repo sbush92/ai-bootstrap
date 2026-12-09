@@ -33,11 +33,12 @@ Every change starts as a spec. Acceptance criteria become tests. Every harness l
 
 ## Index
 
-| Spec                                        | Phase   | Packages                  | Status      |
-| ------------------------------------------- | ------- | ------------------------- | ----------- |
-| [harness-foundation](harness-foundation.md) | harness | root                      | implemented |
-| [fast-feedback](fast-feedback.md)           | harness | root, harness             | implemented |
-| [test-pyramid](test-pyramid.md)             | harness | root, test-utils, harness | implemented |
-| [subagents](subagents.md)                   | harness | root, harness             | implemented |
-| [skills](skills.md)                         | harness | root, harness             | implemented |
-| [hooks](hooks.md)                           | harness | root, harness             | approved    |
+| Spec                                        | Phase   | Packages                  | Status                              |
+| ------------------------------------------- | ------- | ------------------------- | ----------------------------------- |
+| [harness-foundation](harness-foundation.md) | harness | root                      | implemented                         |
+| [fast-feedback](fast-feedback.md)           | harness | root, harness             | implemented                         |
+| [test-pyramid](test-pyramid.md)             | harness | root, test-utils, harness | implemented                         |
+| [subagents](subagents.md)                   | harness | root, harness             | implemented                         |
+| [skills](skills.md)                         | harness | root, harness             | implemented                         |
+| [hooks](hooks.md)                           | harness | root, harness             | approved                            |
+| [mcp](mcp.md)                               | harness | root, harness             | approved (AC-6 pending after merge) |
