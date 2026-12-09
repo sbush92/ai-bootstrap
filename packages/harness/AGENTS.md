@@ -27,6 +27,7 @@ pnpm test:e2e                                  # slow drills, from the repo root
 
 - `docs/specs/harness-foundation.md` → `test/foundation.test.ts`
 - `docs/specs/fast-feedback.md` → `test/ci.test.ts`, `test/check.e2e.test.ts`
+- `docs/specs/subagents.md` → `test/agents.test.ts` (checker: `src/agents.ts`)
 - `docs/specs/test-pyramid.md` → `test/testing-doc.test.ts`, `test/test-config.test.ts`, `test/ci.test.ts`
 
 ## Gotchas
