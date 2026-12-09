@@ -5,5 +5,6 @@ export default defineConfig({
   test: {
     include: ["test/**/*.test.ts"],
     exclude: ["test/**/*.e2e.test.ts"],
+    setupFiles: ["@ai-bootstrap/test-utils/network-guard"],
   },
 });

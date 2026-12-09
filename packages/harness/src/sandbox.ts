@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { cleanEnv } from "./env.js";
+import { cleanEnv } from "@ai-bootstrap/test-utils";
 import { repoRoot } from "./repo.js";
 
 export interface RunResult {

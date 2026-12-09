@@ -33,7 +33,8 @@ Every change starts as a spec. Acceptance criteria become tests. Every harness l
 
 ## Index
 
-| Spec                                        | Phase   | Packages      | Status      |
-| ------------------------------------------- | ------- | ------------- | ----------- |
-| [harness-foundation](harness-foundation.md) | harness | root          | implemented |
-| [fast-feedback](fast-feedback.md)           | harness | root, harness | implemented |
+| Spec                                        | Phase   | Packages                  | Status      |
+| ------------------------------------------- | ------- | ------------------------- | ----------- |
+| [harness-foundation](harness-foundation.md) | harness | root                      | implemented |
+| [fast-feedback](fast-feedback.md)           | harness | root, harness             | implemented |
+| [test-pyramid](test-pyramid.md)             | harness | root, test-utils, harness | approved    |

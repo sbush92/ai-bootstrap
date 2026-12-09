@@ -56,3 +56,17 @@ describe("fast-feedback", () => {
     expect(runs).toMatch(/pnpm check/);
   });
 });
+
+describe("test-pyramid", () => {
+  it("AC-9: one generic e2e command runs every package's e2e tests, and CI calls it", () => {
+    const rootPackage = JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8")) as {
+      scripts: Record<string, string>;
+    };
+    expect(rootPackage.scripts["test:e2e"]).toBe("pnpm -r --if-present run test:e2e");
+    expect(rootPackage.scripts).not.toHaveProperty("test:harness-e2e");
+
+    const runs = (workflow.jobs["check"]?.steps ?? []).map((s) => s.run ?? "");
+    expect(runs).toContain("pnpm test:e2e");
+    expect(runs.join("\n")).not.toContain("test:harness-e2e");
+  });
+});

@@ -8,7 +8,7 @@ const LEAKY = [
 ];
 
 /**
- * A copy of the current environment without inherited git and CI variables.
+ * A copy of the environment without inherited git and CI variables.
  * Use it for every child process that runs git or repo scripts: git exports
  * GIT_DIR and GIT_INDEX_FILE to hooks, so without this a test's temporary repo
  * acts on the real one when tests run under `git commit`.
