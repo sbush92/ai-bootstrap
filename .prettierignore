@@ -1,0 +1,8 @@
+pnpm-lock.yaml
+node_modules/
+dist/
+coverage/
+.claude/worktrees/
+
+# Verbatim copy of the original brief.
+docs/harness-bootstrap-prompt.md

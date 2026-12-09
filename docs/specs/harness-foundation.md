@@ -1,5 +1,5 @@
 ---
-status: approved
+status: implemented
 phase: harness
 packages: [root]
 ---
@@ -30,14 +30,14 @@ Agent sessions start with no shared context, and work has no agreed starting poi
 ## Behaviour
 
 - `AGENTS.md` has these `##` sections: Product, Status, Commands, Architecture map, Dependency rules, Conventions, Definition of done, Boundaries, Limits, Subagents, Skills, Hooks, Connected tools, Pull requests, Guardrails, Learning loop.
-- Commands that do not work yet are marked *planned*.
+- Commands that do not work yet are marked _planned_.
 - `CLAUDE.md` is exactly `@AGENTS.md` plus a newline.
 - The template has frontmatter `status`, `phase`, `packages` and the sections Problem, Scope, Behaviour, Acceptance criteria, Open questions, Decisions, Dependencies.
 - Every `docs/specs/*.md` except `README.md` and `_template.md` appears in the index, and its index status matches its frontmatter status.
 
 ## Acceptance criteria
 
-All tests land in `packages/harness/test/foundation.test.ts` with fast-feedback.
+All tests are in `packages/harness/test/foundation.test.ts` (added with fast-feedback).
 
 - **AC-1:** Given the repo, when `AGENTS.md` is parsed, then every section listed in Behaviour exists as a `##` heading.
 - **AC-2:** Given the repo, when `CLAUDE.md` is read, then its content is exactly `@AGENTS.md\n`.
@@ -47,12 +47,7 @@ All tests land in `packages/harness/test/foundation.test.ts` with fast-feedback.
 - **AC-6:** Given a spec with a `status` outside `draft | approved | implemented | superseded`, when the test runs, then it fails and names the spec.
 - **AC-7:** Given the Limits table in `AGENTS.md`, when parsed, then every row has a non-empty Value and Set-in column.
 
-Until fast-feedback lands, verify by hand:
-
-```sh
-grep -c '^## ' AGENTS.md          # expect 16
-cmp CLAUDE.md <(printf '@AGENTS.md\n') && echo ok
-```
+Run them with `pnpm check`, or alone with `pnpm --filter @ai-bootstrap/harness test`.
 
 ## Open questions
 

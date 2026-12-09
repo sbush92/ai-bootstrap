@@ -59,11 +59,25 @@ None open.
 - 2026-12-09: Formatter is Prettier (default accepted).
 - 2026-12-09: Git hook tool is `simple-git-hooks` (default accepted).
 - 2026-12-09: The slow drills live in `pnpm test:harness-e2e`, outside `pnpm check` (default accepted). They run in CI.
+- 2026-12-09 (implementation, flagged in the PR for approval): `pnpm check` starts with a `packages` step that fails if a workspace package lacks a `typecheck` or `test` script. Without it, `pnpm -r run` skips such a package silently, which would break AC-6 quietly.
+- 2026-12-09 (implementation): TypeScript is pinned to 6.0.3, not 7.x, because typescript-eslint 8.75 supports `>=4.8.4 <6.1.0`.
+- 2026-12-09 (implementation): `docs/harness-bootstrap-prompt.md` is excluded from Prettier, so the original brief stays verbatim.
 
 ## Dependencies
 
 - harness-foundation merged.
 
+## Verification (2026-12-09, cloud container, Node 22.23.5, pnpm 10.28.0)
+
+| Run                                      | Result                                                                                                                                                                                                                                                                              |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fast tests before implementation         | Failed: `src/` modules missing (expected).                                                                                                                                                                                                                                          |
+| `pnpm check`, warm, 3 runs               | Passed in 3.9 s, 3.6 s, 3.7 s. Steps: packages 0.0 s, format 0.8 s, lint 1.0 s, typecheck 1.1 s, test 0.8 s.                                                                                                                                                                        |
+| `pnpm test:harness-e2e` (AC-1 to AC-7)   | 7 passed in 24 s.                                                                                                                                                                                                                                                                   |
+| First drill run                          | 5 failed: the drill's own `tsconfig.json` fixture was not Prettier-formatted, so format failed first. Fixed the fixture; the check itself was unchanged.                                                                                                                            |
+| Drills run as `pnpm -s test:harness-e2e` | 3 failed: `pnpm -s` exports `npm_config_reporter=silent`, and the nested `pnpm -r run` then hid tool errors, so `pnpm -s check` failed without saying why. Fixed in `scripts/check.mjs`. The AC-4 drill now also runs `pnpm -s check`; it fails without the fix and passes with it. |
+| Final run                                | `pnpm check` passed; `pnpm test:harness-e2e` 7 passed in 26 s.                                                                                                                                                                                                                      |
+
 ## Live procedure results
 
-Pending.
+AC-9: pending after merge.
