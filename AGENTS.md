@@ -6,7 +6,7 @@
 
 ## Status
 
-- **Exists:** this file, `CLAUDE.md`, the spec system (`docs/specs/`), the harness plan (`docs/harness-plan.md`), the check command, the pre-commit hook, CI, `packages/harness`, `packages/test-utils` (network guard, `cleanEnv()`) and the test tiers (`docs/testing.md`).
+- **Exists:** this file, `CLAUDE.md`, the spec system (`docs/specs/`), the harness plan (`docs/harness-plan.md`), the check command, the pre-commit hook, CI, `packages/harness`, `packages/test-utils` (network guard, `cleanEnv()`), the test tiers (`docs/testing.md`), the subagents (`.claude/agents/`) and the skills (`.claude/skills/`).
 - **Planned:** everything else, one layer per PR, in the order in `docs/harness-plan.md`. Commands below marked _planned_ do not work yet.
 
 ## Commands
@@ -34,7 +34,8 @@ grep -rn "AC-3:" packages # find the test that proves a criterion
 | `scripts/check.mjs`                | The check runner behind `pnpm check`.                                              |
 | `.github/workflows/ci.yml`         | CI: `pnpm check` and the harness drills on every PR and push to `main`.            |
 | `.claude/agents/`                  | Subagents: `planner`, `test-writer`, `implementer`, `reviewer`.                    |
-| `.claude/`                         | _planned:_ skills, hooks and settings.                                             |
+| `.claude/skills/`                  | Skills: `write-spec`, `implement-spec`, `add-package`, `open-pr`.                  |
+| `.claude/`                         | _planned:_ hooks and settings.                                                     |
 
 ## Dependency rules
 
@@ -80,17 +81,17 @@ grep -rn "AC-3:" packages # find the test that proves a criterion
 
 Every cap on an agent run lives here. Change it here and where it is set, together.
 
-| Limit                                                      | Value   | Set in                          |
-| ---------------------------------------------------------- | ------- | ------------------------------- |
-| Review rounds with blocking findings before asking a human | 2       | this file (Subagents)           |
-| CI fix rounds before asking a human                        | 2       | planned: `open-pr` skill        |
-| `planner` maxTurns                                         | 30      | `.claude/agents/planner.md`     |
-| `test-writer` maxTurns                                     | 40      | `.claude/agents/test-writer.md` |
-| `implementer` maxTurns                                     | 60      | `.claude/agents/implementer.md` |
-| `reviewer` maxTurns                                        | 30      | `.claude/agents/reviewer.md`    |
-| CI reviewer `--max-turns`                                  | planned | planned: `.github/workflows/`   |
-| Stop-check blocks per stop                                 | 1       | planned: `.claude/hooks/`       |
-| CI job timeout                                             | 15 min  | `.github/workflows/ci.yml`      |
+| Limit                                                      | Value   | Set in                            |
+| ---------------------------------------------------------- | ------- | --------------------------------- |
+| Review rounds with blocking findings before asking a human | 2       | this file (Subagents)             |
+| CI fix rounds before asking a human                        | 2       | `.claude/skills/open-pr/SKILL.md` |
+| `planner` maxTurns                                         | 30      | `.claude/agents/planner.md`       |
+| `test-writer` maxTurns                                     | 40      | `.claude/agents/test-writer.md`   |
+| `implementer` maxTurns                                     | 60      | `.claude/agents/implementer.md`   |
+| `reviewer` maxTurns                                        | 30      | `.claude/agents/reviewer.md`      |
+| CI reviewer `--max-turns`                                  | planned | planned: `.github/workflows/`     |
+| Stop-check blocks per stop                                 | 1       | planned: `.claude/hooks/`         |
+| CI job timeout                                             | 15 min  | `.github/workflows/ci.yml`        |
 
 ## Subagents
 
@@ -110,7 +111,17 @@ Rules for the main session:
 
 ## Skills
 
-Planned (Layer 6).
+Four skills in `.claude/skills/<name>/SKILL.md`. Spec: `docs/specs/skills.md`. Each has **Read first**, **Steps**, **Never**, **Stop and report if** and **Report**; `skills.test.ts` checks them.
+
+| Skill            | Use when                                                                    |
+| ---------------- | --------------------------------------------------------------------------- |
+| `write-spec`     | A human asks for a feature, fix or harness layer that has no approved spec. |
+| `implement-spec` | A spec is `approved` and the human asks to build it.                        |
+| `add-package`    | A change needs a new workspace package under `packages/`.                   |
+| `open-pr`        | The human asks to commit, push or open a PR.                                |
+
+- Follow the skill's Steps in order; don't re-derive the procedure from this file.
+- `retro` comes with the learning loop (Layer 11).
 
 ## Hooks
 

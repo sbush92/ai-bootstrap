@@ -17,6 +17,7 @@ pnpm test:e2e                                  # slow drills, from the repo root
 | `src/markdown.ts`      | Frontmatter, heading and table parsers for the docs tests.                   |
 | `src/specs.ts`         | `checkSpecIndex()`: specs index matches spec files and statuses.             |
 | `src/packages.ts`      | Package checks: network guard loaded, one `cleanEnv`, no harness imports.    |
+| `src/skills.ts`        | `checkSkills()`: skill frontmatter, sections, backticked repo paths exist.   |
 | `src/sandbox.ts`       | `copyRepo()`: throwaway copy of the repo (no `.git`, linked `node_modules`). |
 | `test/*.test.ts`       | Fast tests. Run in `pnpm check`.                                             |
 | `test/*.e2e.test.ts`   | Slow drills. Run in `pnpm test:e2e` and CI.                                  |
@@ -28,6 +29,7 @@ pnpm test:e2e                                  # slow drills, from the repo root
 - `docs/specs/harness-foundation.md` → `test/foundation.test.ts`
 - `docs/specs/fast-feedback.md` → `test/ci.test.ts`, `test/check.e2e.test.ts`
 - `docs/specs/subagents.md` → `test/agents.test.ts` (checker: `src/agents.ts`)
+- `docs/specs/skills.md` → `test/skills.test.ts` (checker: `src/skills.ts`)
 - `docs/specs/test-pyramid.md` → `test/testing-doc.test.ts`, `test/test-config.test.ts`, `test/ci.test.ts`
 
 ## Gotchas
