@@ -6,7 +6,7 @@
 
 ## Status
 
-- **Exists:** this file, `CLAUDE.md`, the spec system (`docs/specs/`), the harness plan (`docs/harness-plan.md`), the check command, the pre-commit hook, CI and `packages/harness`.
+- **Exists:** this file, `CLAUDE.md`, the spec system (`docs/specs/`), the harness plan (`docs/harness-plan.md`), the check command, the pre-commit hook, CI, `packages/harness`, `packages/test-utils` (network guard, `cleanEnv()`) and the test tiers (`docs/testing.md`).
 - **Planned:** everything else, one layer per PR, in the order in `docs/harness-plan.md`. Commands below marked _planned_ do not work yet.
 
 ## Commands
@@ -15,7 +15,7 @@
 pnpm install              # install deps and the pre-commit hook; run first in a new worktree and after adding a package
 pnpm check                # packages → format → lint → typecheck → test; stops at first failure (~4 s warm)
 pnpm format               # fix formatting (Prettier)
-pnpm test:harness-e2e     # slow drills (~25 s): break a throwaway copy of the repo and run the real check; also in CI
+pnpm test:e2e             # every package's e2e tests (harness drills ~30 s); also in CI
 grep -rn "AC-3:" packages # find the test that proves a criterion
 ```
 
@@ -29,13 +29,16 @@ grep -rn "AC-3:" packages # find the test that proves a criterion
 | `docs/harness-bootstrap-prompt.md` | The original brief this harness follows. Reference only.                           |
 | `packages/harness/`                | Dev-only tests that check the harness config itself. See its `AGENTS.md`.          |
 | `packages/*`                       | Workspace packages. Picked up by `pnpm check` with no root config change.          |
+| `packages/test-utils/`             | Shared test helpers: network guard, `cleanEnv()`. See its `AGENTS.md`.             |
+| `docs/testing.md`                  | Test tiers, network guard, how to add a package's tests.                           |
 | `scripts/check.mjs`                | The check runner behind `pnpm check`.                                              |
 | `.github/workflows/ci.yml`         | CI: `pnpm check` and the harness drills on every PR and push to `main`.            |
 | `.claude/`                         | _planned:_ agents, skills, hooks and settings.                                     |
 
 ## Dependency rules
 
-- `packages/harness` may read any file in the repo. No other package may import it.
+- `packages/harness` may read any file in the repo. No other package may import it (`test-config.test.ts` enforces this).
+- Any package may use `@ai-bootstrap/test-utils` as a dev dependency. `test-utils` imports no workspace package.
 - Product packages (added by projects that copy the template) never import harness code.
 
 ## Conventions
@@ -48,8 +51,9 @@ grep -rn "AC-3:" packages # find the test that proves a criterion
 - Every package under `packages/` has `typecheck` and `test` scripts. `pnpm check` fails naming the `package.json` if one is missing.
 - A new package needs `pnpm install` before `pnpm check`, so its dependencies and the lockfile are in place. CI installs with `--frozen-lockfile`.
 - Toolchain is pinned: Node in `.nvmrc`, pnpm in `packageManager`, dev dependencies at exact versions (`.npmrc` `save-exact`). TypeScript stays below 6.1 until typescript-eslint supports newer.
-- Slow tests are named `*.e2e.test.ts` and run in `pnpm test:harness-e2e`, not in `pnpm check`.
-- Tests that spawn git or repo scripts use `cleanEnv()` from `packages/harness/src/env.ts`.
+- Tests: pick the lowest tier that proves the criterion (`docs/testing.md`). Slow tests are `*.e2e.test.ts` and run in `pnpm test:e2e`, not in `pnpm check`.
+- Every package's `vitest.config.ts` loads `@ai-bootstrap/test-utils/network-guard` in `setupFiles`. Unit tests can reach local hosts only. Never work around the guard; a test that needs a real service belongs in the integration tier.
+- Tests that spawn git or repo scripts pass `env: cleanEnv()` from `@ai-bootstrap/test-utils`.
 - This repo uses **SHA-256 object IDs**. Use `actions/checkout` v7 or later. `gh pr update-branch` may fail.
 
 ## Definition of done

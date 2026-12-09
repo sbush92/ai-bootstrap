@@ -18,6 +18,15 @@ const VALID_PACKAGE: Record<string, string> = {
   )}\n`,
   // Written out in Prettier's style, so only the deliberate breakage fails the format step.
   "tsconfig.json": '{\n  "extends": "../../tsconfig.base.json",\n  "include": ["src", "test"]\n}\n',
+  // tmp-x has no node_modules of its own, so it loads the guard by relative path.
+  "vitest.config.ts": [
+    'import { defineConfig } from "vitest/config";',
+    "",
+    "export default defineConfig({",
+    '  test: { setupFiles: ["../test-utils/src/network-guard.ts"] },',
+    "});",
+    "",
+  ].join("\n"),
   "src/index.ts": "export const answer = 42;\n",
   "test/index.test.ts": [
     'import { expect, it } from "vitest";',

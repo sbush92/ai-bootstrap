@@ -14,7 +14,7 @@
     "lint": "eslint . --max-warnings 0",
     "typecheck": "pnpm -r run typecheck",
     "test": "pnpm -r run test",
-    "test:harness-e2e": "pnpm --filter @ai-bootstrap/harness run test:e2e",
+    "test:e2e": "pnpm -r --if-present run test:e2e",
     "prepare": "simple-git-hooks"
   },
   "simple-git-hooks": {

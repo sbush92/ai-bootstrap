@@ -9,6 +9,7 @@
     "test:e2e": "vitest run --config vitest.e2e.config.ts"
   },
   "devDependencies": {
+    "@ai-bootstrap/test-utils": "workspace:*",
     "yaml": "2.9.1"
   }
 }

@@ -28,5 +28,5 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Check
         run: pnpm check
-      - name: Harness drills
-        run: pnpm test:harness-e2e
+      - name: E2E tests
+        run: pnpm test:e2e
