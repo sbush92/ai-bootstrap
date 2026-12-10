@@ -34,6 +34,15 @@ jobs:
           set -euo pipefail
           path=$(node scripts/pr-spec-path.mjs)
           echo "path=$path" >> "$GITHUB_OUTPUT"
+      # failIfUnavailable in .claude/settings.json: the sandbox needs bubblewrap and
+      # socat, and the runner's AppArmor must allow unprivileged user namespaces.
+      - name: Install the sandbox
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap socat
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          bwrap --ro-bind / / true
       - name: Review
         uses: anthropics/claude-code-action@v1
         with:

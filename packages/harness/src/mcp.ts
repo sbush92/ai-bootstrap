@@ -1,3 +1,5 @@
+import { TOKEN_SHAPES } from "./credentials.js";
+
 /** The toolsets the `github` server may enable (docs/specs/mcp.md). */
 export const GITHUB_TOOLSETS = ["repos", "issues", "pull_requests", "actions"];
 
@@ -6,8 +8,15 @@ const GITHUB_AUTHORIZATION = "Bearer ${GITHUB_MCP_PAT}";
 /** The only headers the `github` server may set, compared ignoring case. */
 const GITHUB_HEADERS = ["Authorization", "X-MCP-Readonly", "X-MCP-Lockdown", "X-MCP-Toolsets"];
 
-/** Prefixes of literal tokens, matched at the start of a value or after any non-alphanumeric character. */
-const TOKEN = /(?:^|[^A-Za-z0-9])(ghp_|gho_|ghu_|ghs_|ghr_|github_pat_|sk-|xox)/;
+/**
+ * Prefixes of literal tokens, from the shared TOKEN_SHAPES list, matched at the
+ * start of a value or after any non-alphanumeric character.
+ */
+const TOKEN = new RegExp(
+  `(?:^|[^A-Za-z0-9])(${[...new Set(TOKEN_SHAPES.map((s) => s.prefix))]
+    .map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("|")})`,
+);
 
 /** A `${…}` reference must hold a bare variable name. */
 const REFERENCE = /\$\{([^}]*)\}/g;
