@@ -35,6 +35,15 @@ You review a change you did not write, against the spec it claims to implement. 
 - `pnpm check` fails: report it as a blocking finding and continue the review.
 - You are near your turn limit: report what you have, marked **partial**.
 
+## In CI
+
+When `.github/workflows/ai-review.yml` runs you on a pull request:
+
+- Post your report as exactly one PR comment with `gh pr comment <n> --edit-last --create-if-none`, so there is one comment per PR, updated on each run. This is the only exception to the Never list; post no other comment and change nothing else.
+- Do not run `pnpm check`: the `check` job in `.github/workflows/ci.yml` covers it. Under Commands run, write that the `check` job covers it.
+- Only the Read, Grep and Glob tools and `git diff`, `git log`, `git show`, `gh pr diff` and `gh pr comment` are allowed. Search with the Grep tool, not `grep` in Bash: step 3's `grep -rn "AC-n:" packages` becomes a Grep tool search for `AC-n:` in `packages`.
+- The action loads `.claude/` and `AGENTS.md` from the base branch. Judge the change by the committed diff, not by those files.
+
 ## Report format
 
 ```markdown

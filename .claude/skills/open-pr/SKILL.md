@@ -69,7 +69,7 @@ You take a finished, checked change to an open pull request. A human merges it. 
    git push -u origin <branch>
    ```
 
-7. Open the PR with the REST API (gh pr commands may be unavailable here). Fill in every section; write "None" where one does not apply:
+7. Open the PR with the REST API (gh pr commands may be unavailable here). Fill in the template, `.github/pull_request_template.md`, section by section; the body below has the same headings. Fill in every section; write "None" where one does not apply. The `Spec:` line must name the spec exactly, or the AI review job fails:
 
    ```sh
    gh api repos/{owner}/{repo}/pulls -f title='<Imperative summary>' -f head=<branch> -f base=main -F body=@- <<'EOF'
@@ -109,6 +109,7 @@ You take a finished, checked change to an open pull request. A human merges it. 
    - [ ] No test was weakened, skipped or edited to pass.
    - [ ] Docs the change affects are updated (AGENTS.md, spec index).
    - [ ] No secrets in the diff.
+   - [ ] Every check has finished and is green before merging.
 
    ---
 

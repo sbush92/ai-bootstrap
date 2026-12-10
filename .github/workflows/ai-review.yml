@@ -1,0 +1,51 @@
+name: ai-review
+
+# Advisory AI review of a PR against its spec. Not a required check.
+# The action loads .claude/ and AGENTS.md from the base branch: a change to the
+# reviewer reaches CI only after it merges.
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review]
+
+jobs:
+  ai-review:
+    # Skip drafts, and PRs from forks: a fork's PR gets no secret.
+    if: ${{ !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+    concurrency:
+      group: ai-review-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      # v7 or later: this repository uses SHA-256 object IDs.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Find the spec
+        id: spec
+        # The PR body is untrusted text: it reaches the script only through env.
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          set -euo pipefail
+          path=$(node scripts/pr-spec-path.mjs)
+          echo "path=$path" >> "$GITHUB_OUTPUT"
+      - name: Review
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          use_sticky_comment: true
+          prompt: |
+            Follow the instructions in .claude/agents/reviewer.md, including its In CI section.
+            Spec path: ${{ steps.spec.outputs.path }}
+            Base ref: origin/${{ github.event.pull_request.base.ref }}
+            Post your report as one PR comment with `gh pr comment ${{ github.event.pull_request.number }} --edit-last --create-if-none --body-file -`, so later runs update the same comment, and post nothing else.
+          claude_args: >-
+            --max-turns 30
+            --permission-mode default
+            --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr diff:*),Bash(gh pr comment:*)"

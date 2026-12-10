@@ -6,7 +6,7 @@
 
 ## Status
 
-- **Exists:** this file, `CLAUDE.md`, the spec system (`docs/specs/`), the harness plan (`docs/harness-plan.md`), the check command, the pre-commit hook, CI, `packages/harness`, `packages/test-utils` (network guard, `cleanEnv()`), the test tiers (`docs/testing.md`), the subagents (`.claude/agents/`), the skills (`.claude/skills/`), the hooks (`.claude/hooks/`, `.claude/settings.json`) and the read-only GitHub MCP server (`.mcp.json`).
+- **Exists:** this file, `CLAUDE.md`, the spec system (`docs/specs/`), the harness plan (`docs/harness-plan.md`), the check command, the pre-commit hook, CI, `packages/harness`, `packages/test-utils` (network guard, `cleanEnv()`), the test tiers (`docs/testing.md`), the subagents (`.claude/agents/`), the skills (`.claude/skills/`), the hooks (`.claude/hooks/`, `.claude/settings.json`), the read-only GitHub MCP server (`.mcp.json`) and the PR loop (PR template, AI reviewer, CODEOWNERS, ruleset file).
 - **Planned:** everything else, one layer per PR, in the order in `docs/harness-plan.md`. Commands below marked _planned_ do not work yet.
 
 ## Commands
@@ -34,6 +34,11 @@ grep -rn "AC-3:" packages # find the test that proves a criterion
 | `docs/testing.md`                  | Test tiers, network guard, how to add a package's tests.                              |
 | `scripts/check.mjs`                | The check runner behind `pnpm check`.                                                 |
 | `.github/workflows/ci.yml`         | CI: `pnpm check` and the harness drills on every PR and push to `main`.               |
+| `.github/workflows/ai-review.yml`  | Advisory AI review of each PR against its spec. See Pull requests.                    |
+| `.github/pull_request_template.md` | The PR body every PR fills in. `open-pr` writes the same headings.                    |
+| `.github/CODEOWNERS`               | Requests the maintainer's review on every PR.                                         |
+| `scripts/pr-spec-path.mjs`         | Finds and validates the PR body's `Spec:` line for `ai-review.yml`.                   |
+| `docs/github/ruleset-main.json`    | Ruleset for `main`. The maintainer applies it; see Pull requests.                     |
 | `.claude/agents/`                  | Subagents: `planner`, `test-writer`, `implementer`, `reviewer`.                       |
 | `.claude/skills/`                  | Skills: `write-spec`, `implement-spec`, `add-package`, `open-pr`.                     |
 | `.claude/hooks/`                   | Hooks: `run.sh` launcher, `secrets-guard`, `merge-guard`, `after-edit`, `stop-check`. |
@@ -83,19 +88,19 @@ grep -rn "AC-3:" packages # find the test that proves a criterion
 
 Every cap on an agent run lives here. Change it here and where it is set, together.
 
-| Limit                                                      | Value   | Set in                            |
-| ---------------------------------------------------------- | ------- | --------------------------------- |
-| Review rounds with blocking findings before asking a human | 2       | this file (Subagents)             |
-| CI fix rounds before asking a human                        | 2       | `.claude/skills/open-pr/SKILL.md` |
-| `planner` maxTurns                                         | 30      | `.claude/agents/planner.md`       |
-| `test-writer` maxTurns                                     | 40      | `.claude/agents/test-writer.md`   |
-| `implementer` maxTurns                                     | 60      | `.claude/agents/implementer.md`   |
-| `reviewer` maxTurns                                        | 30      | `.claude/agents/reviewer.md`      |
-| CI reviewer `--max-turns`                                  | planned | planned: `.github/workflows/`     |
-| Stop-check blocks per stop                                 | 1       | `.claude/hooks/stop-check.mjs`    |
-| `after-edit` hook timeout                                  | 90 s    | `.claude/settings.json`           |
-| `stop-check` hook timeout                                  | 300 s   | `.claude/settings.json`           |
-| CI job timeout                                             | 15 min  | `.github/workflows/ci.yml`        |
+| Limit                                                      | Value  | Set in                            |
+| ---------------------------------------------------------- | ------ | --------------------------------- |
+| Review rounds with blocking findings before asking a human | 2      | this file (Subagents)             |
+| CI fix rounds before asking a human                        | 2      | `.claude/skills/open-pr/SKILL.md` |
+| `planner` maxTurns                                         | 30     | `.claude/agents/planner.md`       |
+| `test-writer` maxTurns                                     | 40     | `.claude/agents/test-writer.md`   |
+| `implementer` maxTurns                                     | 60     | `.claude/agents/implementer.md`   |
+| `reviewer` maxTurns                                        | 30     | `.claude/agents/reviewer.md`      |
+| CI reviewer `--max-turns`                                  | 30     | `.github/workflows/ai-review.yml` |
+| Stop-check blocks per stop                                 | 1      | `.claude/hooks/stop-check.mjs`    |
+| `after-edit` hook timeout                                  | 90 s   | `.claude/settings.json`           |
+| `stop-check` hook timeout                                  | 300 s  | `.claude/settings.json`           |
+| CI job timeout                                             | 15 min | `.github/workflows/ci.yml`        |
 
 ## Subagents
 
@@ -177,7 +182,21 @@ Token (human only):
 
 ## Pull requests
 
-Planned (Layer 9). Until then: a human merges every PR.
+Spec: `docs/specs/pr-loop.md`. A human merges every PR. Agents never merge, approve or enable auto-merge.
+
+- **Template:** `.github/pull_request_template.md`. Every PR body fills it in, with exactly one `Spec: docs/specs/<slug>.md` line. The `open-pr` skill writes the same headings.
+- **AI reviewer:** `.github/workflows/ai-review.yml` runs the `reviewer` agent on each non-draft PR from this repository and keeps one comment per PR, updated on each push. It is advisory, not a required check. A missing or invalid `Spec:` line fails it with a `pr-spec-path:` message.
+- The AI reviewer loads `.claude/` and `AGENTS.md` from the **base branch**: a change to the reviewer reaches CI only after it merges. Check its comments against the committed diff.
+- It needs the `ANTHROPIC_API_KEY` repository secret (human setup).
+- **CODEOWNERS:** `.github/CODEOWNERS` requests the maintainer's review. Requested, not required.
+- **Ruleset:** `docs/github/ruleset-main.json` blocks deletion and force-push on `main`, requires a PR and requires `check` to pass on an up-to-date branch. The maintainer applies it once, by hand; agents never do:
+
+  ```sh
+  gh api -X POST repos/sbush92/ai-bootstrap/rulesets --input docs/github/ruleset-main.json
+  ```
+
+- Merge only after every check has **finished** and is green. A check still running is not a pass.
+- A project that copies the template changes `@sbush92` in `.github/CODEOWNERS` and `sbush92/ai-bootstrap` in the ruleset command.
 
 ## Guardrails
 
