@@ -160,3 +160,7 @@ Product-owner decisions, dated.
 Filled in after merge for AC-8 and AC-9: date, command, result, link.
 
 **AC-8, case 1 (2026-12-10):** passed. PR #9 and PR #10 each ran the `ai-review` job to success and got exactly one comment from `github-actions[bot]` in the reviewer's report format ([PR #9 comment](https://github.com/sbush92/ai-bootstrap/pull/9#issuecomment-7574294899), [PR #10 comment](https://github.com/sbush92/ai-bootstrap/pull/10#issuecomment-7574422713)).
+
+**AC-8, case 2 (2026-12-10):** passed. PR #11 opened as a draft. A push while it was a draft ran `ai-review` as skipped ([run](https://github.com/sbush92/ai-bootstrap/actions/runs/48469835810)).
+
+**AC-8, case 3 (2026-12-10):** passed. PR #11 went ready for review with no `Spec:` line. `ai-review` failed with ``pr-spec-path: no `Spec: docs/specs/<slug>.md` line in the PR body``, and no comment was posted ([run](https://github.com/sbush92/ai-bootstrap/actions/runs/48469941893)).

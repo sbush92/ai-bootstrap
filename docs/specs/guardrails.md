@@ -139,7 +139,7 @@ Product-owner decisions, dated.
 
 - hooks (approved; AC-13 pending): the guards stay; the rules add to them.
 - mcp (approved; AC-6 pending): `checkMcpConfig()` shares the token shapes.
-- pr-loop (approved; AC-8, AC-9 pending): `ai-review.yml` gets the install step.
+- pr-loop (approved; AC-9 pending): `ai-review.yml` gets the install step.
 
 ## Live procedure results
 
