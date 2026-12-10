@@ -1,0 +1,41 @@
+## What changed and why
+
+<!-- Two to five bullets. The problem, then what this PR does about it. -->
+
+## Spec
+
+Spec: docs/specs/<slug>.md
+
+## Acceptance criteria
+
+| AC   | Proved by                          | Status                   |
+| ---- | ---------------------------------- | ------------------------ |
+| AC-1 | `path/to/file.test.ts` (AC-1 test) | passing                  |
+| AC-n | live procedure                     | pending, run after merge |
+
+## Commands run
+
+- `pnpm check` → `check: passed (…)`
+- <!-- any other command run to verify, with its result -->
+
+## Migrations
+
+None.
+
+## Risks
+
+- Skipped checks and manual steps: <!-- list, or None -->.
+- Human setup (secrets, labels, repository settings), each with the exact commands to run: <!-- list, or None -->.
+
+## Reviewer checklist
+
+- [ ] The spec is approved and linked above.
+- [ ] Every acceptance criterion has an `AC-n:` test or a recorded live procedure.
+- [ ] No test was weakened, skipped or edited to pass.
+- [ ] Docs the change affects are updated (AGENTS.md, spec index).
+- [ ] No secrets in the diff.
+- [ ] Every check has finished and is green before merging.
+
+---
+
+A human merges this PR. Agents never merge, approve or enable auto-merge.
