@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 phase: harness
 packages: [root, harness]
 ---
@@ -28,7 +28,7 @@ A bad agent run today is limited only by hooks, which are text checks and not a 
 - A test that every value in the `AGENTS.md` Limits table appears in the file the table names (the iteration caps).
 - `AGENTS.md` Guardrails section: the sandbox, the rules, the sandbox's side effects and their workarounds, and the one-worktree-per-session rule.
 - Exact steps for the maintainer to turn on GitHub secret scanning and push protection.
-- `.github/workflows/ai-review.yml`: a step that installs `bubblewrap` and `socat` before the review step, so the reviewer starts with the sandbox on. pr-loop AC-4 must still pass.
+- `.github/workflows/ai-review.yml`: a step that installs `bubblewrap` and `socat` before the review step, so the reviewer starts with the sandbox on. GitHub's Ubuntu runners can block unprivileged user namespaces through AppArmor, so the step also runs `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` and then checks that `bwrap --ro-bind / / true` exits 0. pr-loop AC-4 must still pass.
 
 **Out:** (each item says where it goes instead)
 
@@ -53,11 +53,12 @@ A bad agent run today is limited only by hooks, which are text checks and not a 
 **Permission rules (`.claude/settings.json` → `permissions`):**
 
 - `disableBypassPermissionsMode: "disable"`.
-- `allow`: routine read and check commands only. These are `pnpm check`, `pnpm format`, `pnpm test*`, `pnpm lint`, `pnpm typecheck`, and `git status*`, `git diff*`, `git log*`, `git show*`, `git branch*`.
+- `allow`: routine read and check commands only. These are `pnpm check`, `pnpm format`, `pnpm test`, `pnpm lint`, `pnpm typecheck`, and `git status*`, `git diff*`, `git log*`, `git show*`, `git branch*`.
 - `ask`: Edit and Write on `.claude/**`, `.github/workflows/**`, `.mcp.json`, `AGENTS.md`, `CLAUDE.md`, `scripts/**`, `docs/github/**`, `packages/harness/**`. The last one is there because the harness tests enforce everything on this list.
+- `ask` also holds `Bash(pnpm install*)` and `Bash(pnpm test:e2e*)`, because both run repo or dependency code outside the sandbox.
 - `deny`:
   - Read, Edit and Write on `.env` and `.env.*` in any directory;
-  - `Bash(gh pr merge*)`, `Bash(gh pr review*--approve*)`, `Bash(git push --force*)`, `Bash(git push -f*)`, `Bash(git push * main)`, `Bash(git push *:main)`, `Bash(git push * master)`, `Bash(git push *:master)`. These match a push that names `main` or `master` as the target, and not a branch such as `claude/domain-fix`.
+  - `Bash(gh pr merge*)`, `Bash(gh pr review*--approve*)`, `Bash(git push --force*)`, `Bash(git push -f*)`, `Bash(git push * --force*)`, `Bash(git push * -f*)`, `Bash(git push * +*)`, `Bash(git push * main)`, `Bash(git push *:main)`, `Bash(git push * master)`, `Bash(git push *:master)`. These match a push that names `main` or `master` as the target, and not a branch such as `claude/domain-fix`.
 - The planner checks these against the current Claude Code docs before tests are written:
   - the permission path syntax;
   - the sandbox keys `failIfUnavailable`, `allowUnsandboxedCommands`, `network.allowedDomains`, `excludedCommands`, and `credentials.envVars` with `mode: "deny"`;
@@ -68,7 +69,7 @@ A bad agent run today is limited only by hooks, which are text checks and not a 
 
 **`checkGuardrails(settingsText)`** returns a list of problems, each naming the rule broken. An empty list means pass. It checks every value above: each list is compared as a set, so an extra or missing entry fails. Malformed JSON is one problem, not an exception.
 
-**`scanCredentials(files)`** returns `path:line: <shape>` for each match. Shapes: the GitHub token prefixes (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`) with a real-length body, `sk-ant-`, `xox[abprs]-`, `AKIA[0-9A-Z]{16}`, each with a word boundary before it so base64 hashes in `pnpm-lock.yaml` don't match, and `-----BEGIN … PRIVATE KEY-----`. A line that holds the marker `credential-scan: allow` is skipped, for test fixtures that need a fake token. A fixture file under `packages/harness/test/fixtures/` that holds a fake token is listed in one allowlist in the test, not skipped by directory.
+**`scanCredentials(files)`** returns `path:line: <shape>` for each match. Shapes: the GitHub token prefixes (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`) with a real-length body, `sk-ant-` with at least 20 body characters, `xox[abprs]-` with at least 10, `AKIA[0-9A-Z]{16}`, each with a word boundary before it so base64 hashes in `pnpm-lock.yaml` don't match, and `-----BEGIN … PRIVATE KEY-----`. A line that holds the marker `credential-scan: allow` is skipped, for test fixtures that need a fake token. A fixture file under `packages/harness/test/fixtures/` that holds a fake token is listed in one allowlist in the test, not skipped by directory.
 
 **Sandbox side effects (`AGENTS.md`):** the brief lists side effects seen in another project:
 
@@ -102,11 +103,10 @@ All test files are in `packages/harness/test/`.
   — `guardrails.test.ts`
 
 - **AC-3:** Given every file `git ls-files` lists, when `scanCredentials()` reads them, then it returns no matches. — `credentials.test.ts`
-- **AC-4:** Given in-memory files with one example of each shape, when `scanCredentials()` reads them, then each is reported with its path and line. A line with `credential-scan: allow` is not reported, and a near miss (`ghp_` with a short body, or the word `sk-` in prose) is not reported. — `credentials.test.ts`
+- **AC-4:** Given in-memory files with one example of each shape, when `scanCredentials()` reads them, then each is reported with its path and line. A line with `credential-scan: allow` is not reported, and a near miss (`ghp_` with a short body, a bare `sk-ant-` or `xox[abprs]-`, or the word `sk-` in prose) is not reported. — `credentials.test.ts`
 - **AC-5:** Given `checkMcpConfig()` and `scanCredentials()`, then both use the same exported token-shape list. — `credentials.test.ts`
 - **AC-6:** Given the `AGENTS.md` Limits table, then each row's value is found in its "Set in" file by a pattern for that row: `maxTurns: <n>` in an agent file, `--max-turns <n>` in `ai-review.yml`, `timeout-minutes: <n>` in `ci.yml`, `"timeout": <n>` on the right hook in `settings.json`, and a named constant or a sentence with the number for the round caps and stop-check blocks. A row with no pattern fails the test. — `guardrails.test.ts`
 - **AC-7:** Given `.gitignore`, `.prettierignore` and `eslint.config.js`, then each ignores `.claude/worktrees/`. This already holds, so the test is a regression guard and can't be shown failing first. — `guardrails.test.ts`
-- **AC-12:** Given `.github/workflows/ai-review.yml`, then a step before the review step installs `bubblewrap` and `socat`, and the pr-loop tests still pass. — `guardrails.test.ts`
 - **AC-8:** Given `AGENTS.md`, then its Guardrails section names the sandbox, `failIfUnavailable`, the allowlist, the excluded commands, the permission rules, the one-worktree rule and the secret scanning command, and the Status line lists guardrails as existing. — `guardrails.test.ts`
 - **AC-9 (live procedure):** After merge, in a new local Claude Code session on Linux or macOS with the sandbox dependencies installed:
   1. `/sandbox` shows the sandbox on.
@@ -129,6 +129,8 @@ All test files are in `packages/harness/test/`.
 
 - **AC-11 (live procedure):** After merge, on the next PR, the `ai-review` job still posts its one comment with `gh pr comment`, with the sandbox settings loaded from `main`. Results recorded in this spec.
 
+- **AC-12:** Given `.github/workflows/ai-review.yml`, then a step before the review step installs `bubblewrap` and `socat`, sets the AppArmor sysctl and checks `bwrap` runs, and the pr-loop tests still pass. — `guardrails.test.ts`
+
 ## Open questions
 
 Each has a default answer that applies if nobody answers.
@@ -150,6 +152,14 @@ Each has a default answer that applies if nobody answers.
 
 Product-owner decisions, dated.
 
+- 2026-12-10: Spec approved by the product owner with every default:
+  - fail closed in project settings; `ai-review.yml` installs `bubblewrap` and `socat`, and cloud sessions need both in the setup script (human step);
+  - `gh *` runs outside the sandbox so `gh` keeps its token;
+  - `pnpm test:e2e*` stays excluded, and both it and `pnpm install*` are on `ask`;
+  - `.env.example` is blocked by the `.env.*` deny rule;
+  - edits to `AGENTS.md` ask first;
+  - no change to the CI reviewer's `--allowedTools`.
+- 2026-12-10: Before approval, the AI reviewer's third pass was folded in: minimum body lengths for `sk-ant-` and `xox`, the AppArmor step for `bwrap` on runners, more force-push deny rules, and `pnpm test` narrowed in `allow`.
 - 2026-12-09 (`docs/harness-plan.md`): network allowlist is the npm registry, `github.com`, `api.github.com` and `*.githubusercontent.com`. `git push`/`fetch`/`pull`, `pnpm install` and `docker` run outside the sandbox. No migration review.
 
 ## Dependencies
