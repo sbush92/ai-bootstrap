@@ -28,6 +28,7 @@ A bad agent run today is limited only by hooks, which are text checks and not a 
 - A test that every value in the `AGENTS.md` Limits table appears in the file the table names (the iteration caps).
 - `AGENTS.md` Guardrails section: the sandbox, the rules, the sandbox's side effects and their workarounds, and the one-worktree-per-session rule.
 - Exact steps for the maintainer to turn on GitHub secret scanning and push protection.
+- `.github/workflows/ai-review.yml`: a step that installs `bubblewrap` and `socat` before the review step, so the reviewer starts with the sandbox on. pr-loop AC-4 must still pass.
 
 **Out:** (each item says where it goes instead)
 
@@ -57,13 +58,17 @@ A bad agent run today is limited only by hooks, which are text checks and not a 
 - `deny`:
   - Read, Edit and Write on `.env` and `.env.*` in any directory;
   - `Bash(gh pr merge*)`, `Bash(gh pr review*--approve*)`, `Bash(git push --force*)`, `Bash(git push -f*)`, `Bash(git push * main)`, `Bash(git push *:main)`, `Bash(git push * master)`, `Bash(git push *:master)`. These match a push that names `main` or `master` as the target, and not a branch such as `claude/domain-fix`.
-- The exact path syntax follows the current Claude Code docs. The planner checks it before tests are written.
+- The planner checks these against the current Claude Code docs before tests are written:
+  - the permission path syntax;
+  - the sandbox keys `failIfUnavailable`, `allowUnsandboxedCommands`, `network.allowedDomains`, `excludedCommands`, and `credentials.envVars` with `mode: "deny"`;
+  - how `excludedCommands` matches a compound command such as `git push x && curl …`.
 - The rules sit beside the hooks: the hooks stay as they are and catch what text rules miss.
 - Known gaps: `gh pr review -a` (the short approve flag), and pushes to `main` written in other forms (`refs/heads/main`, or options after the refspec). `merge-guard` still catches the push forms it knows. These go in the `AGENTS.md` known gaps list.
+- Known gap: excluded commands run repo code without the sandbox. `pnpm install` runs dependency lifecycle scripts, and `pnpm test:e2e` runs any `*.e2e.test.ts`, both with the tokens visible and no network fence. See the open question on mitigations.
 
 **`checkGuardrails(settingsText)`** returns a list of problems, each naming the rule broken. An empty list means pass. It checks every value above: each list is compared as a set, so an extra or missing entry fails. Malformed JSON is one problem, not an exception.
 
-**`scanCredentials(files)`** returns `path:line: <shape>` for each match. Shapes: the GitHub token prefixes (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`) with a real-length body, `sk-ant-`, `xox[abprs]-`, `AKIA[0-9A-Z]{16}`, and `-----BEGIN … PRIVATE KEY-----`. A line that holds the marker `credential-scan: allow` is skipped, for test fixtures that need a fake token. A fixture file under `packages/harness/test/fixtures/` that holds a fake token is listed in one allowlist in the test, not skipped by directory.
+**`scanCredentials(files)`** returns `path:line: <shape>` for each match. Shapes: the GitHub token prefixes (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`) with a real-length body, `sk-ant-`, `xox[abprs]-`, `AKIA[0-9A-Z]{16}`, each with a word boundary before it so base64 hashes in `pnpm-lock.yaml` don't match, and `-----BEGIN … PRIVATE KEY-----`. A line that holds the marker `credential-scan: allow` is skipped, for test fixtures that need a fake token. A fixture file under `packages/harness/test/fixtures/` that holds a fake token is listed in one allowlist in the test, not skipped by directory.
 
 **Sandbox side effects (`AGENTS.md`):** the brief lists side effects seen in another project:
 
@@ -90,7 +95,7 @@ All test files are in `packages/harness/test/`.
   - an `allow` rule for `Bash(*)` or for an edit;
   - a missing `ask` path (`.github/workflows/**`);
   - a missing `deny` rule (`gh pr merge`);
-  - for each of `allow`, `ask`, `deny`, `excludedCommands` and `allowedDomains`: one fixture with an extra entry and one with a missing entry;
+  - for each of `allow`, `ask`, `deny`, `excludedCommands` and `allowedDomains`: one fixture with an extra entry and one with a missing entry (the domain and command cases above count toward these);
   - a broad push rule (`Bash(git push*main*)`) that would deny a branch such as `claude/domain-fix`;
   - malformed JSON.
 
@@ -99,8 +104,9 @@ All test files are in `packages/harness/test/`.
 - **AC-3:** Given every file `git ls-files` lists, when `scanCredentials()` reads them, then it returns no matches. — `credentials.test.ts`
 - **AC-4:** Given in-memory files with one example of each shape, when `scanCredentials()` reads them, then each is reported with its path and line. A line with `credential-scan: allow` is not reported, and a near miss (`ghp_` with a short body, or the word `sk-` in prose) is not reported. — `credentials.test.ts`
 - **AC-5:** Given `checkMcpConfig()` and `scanCredentials()`, then both use the same exported token-shape list. — `credentials.test.ts`
-- **AC-6:** Given the `AGENTS.md` Limits table, then each row's value appears in its "Set in" file (for example `maxTurns: 30` in `.claude/agents/planner.md`, and `timeout-minutes: 15` in `ci.yml`). — `guardrails.test.ts`
-- **AC-7:** Given `.gitignore`, `.prettierignore` and `eslint.config.js`, then each ignores `.claude/worktrees/`. — `guardrails.test.ts`
+- **AC-6:** Given the `AGENTS.md` Limits table, then each row's value is found in its "Set in" file by a pattern for that row: `maxTurns: <n>` in an agent file, `--max-turns <n>` in `ai-review.yml`, `timeout-minutes: <n>` in `ci.yml`, `"timeout": <n>` on the right hook in `settings.json`, and a named constant or a sentence with the number for the round caps and stop-check blocks. A row with no pattern fails the test. — `guardrails.test.ts`
+- **AC-7:** Given `.gitignore`, `.prettierignore` and `eslint.config.js`, then each ignores `.claude/worktrees/`. This already holds, so the test is a regression guard and can't be shown failing first. — `guardrails.test.ts`
+- **AC-12:** Given `.github/workflows/ai-review.yml`, then a step before the review step installs `bubblewrap` and `socat`, and the pr-loop tests still pass. — `guardrails.test.ts`
 - **AC-8:** Given `AGENTS.md`, then its Guardrails section names the sandbox, `failIfUnavailable`, the allowlist, the excluded commands, the permission rules, the one-worktree rule and the secret scanning command, and the Status line lists guardrails as existing. — `guardrails.test.ts`
 - **AC-9 (live procedure):** After merge, in a new local Claude Code session on Linux or macOS with the sandbox dependencies installed:
   1. `/sandbox` shows the sandbox on.
@@ -136,6 +142,7 @@ Each has a default answer that applies if nobody answers.
 - **`.env.example`:** a `deny` on `Read(**/.env.*)` also blocks `.env.example`, which the secrets guard allows. → default: accept it. There is no `.env.example` today. A project that adds one adds an `allow` for it, which the checker permits.
 - **`ask` on `AGENTS.md`:** every harness change edits `AGENTS.md`, so this adds a prompt to most PRs. → default: keep it. Project memory steers every session.
 - **How `gh` keeps its token:** hiding `GH_TOKEN` and `GITHUB_TOKEN` from sandboxed commands would break `gh pr diff` and `gh pr comment` in the AI reviewer, and `gh` in cloud sessions. → default: add `gh *` to `excludedCommands`. `gh` then runs outside the sandbox with its token and still passes the permission rules and `merge-guard`. AC-11 proves the reviewer can still comment. The other option is to stop hiding the GitHub tokens.
+- **Lowering the risk of excluded commands:** → default: add `pnpm install*` and `pnpm test:e2e*` to `ask`, so a human sees each run. The other options are `--ignore-scripts` for installs, or accepting the gap.
 - **`pnpm test:e2e` outside the sandbox:** the product-owner decision of 2026-12-09 does not list it, but the brief does. → default: keep it excluded and record it as a decision when the spec is approved.
 - **`allow` list in CI:** the AI reviewer passes its own `--allowedTools`. → default: no change to `ai-review.yml` beyond the install step. Its strict allowlist already wins.
 
