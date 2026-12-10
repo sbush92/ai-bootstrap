@@ -44,19 +44,22 @@ A bad agent run today is limited only by hooks, which are text checks and not a 
 - `enabled: true`, `failIfUnavailable: true`, `allowUnsandboxedCommands: false`. Claude Code exits at startup if the sandbox can't start (on Linux it needs `bubblewrap` and `socat`), and it can't re-run a failed command outside the sandbox.
 - Filesystem: the default (writes in the working directory and the temp directory only). There is no `allowWrite` entry.
 - `network.allowedDomains`: exactly `registry.npmjs.org`, `github.com`, `api.github.com`, `*.githubusercontent.com` (product-owner decision, 2026-12-09). Any other host prompts the human in the default mode.
-- `excludedCommands`: exactly `git push *`, `git fetch *`, `git pull *`, `pnpm install*`, `docker *`, `pnpm test:e2e*`. These run outside the sandbox but still pass through the permission rules and the hooks.
-- `credentials.envVars`, each `mode: "deny"`: `GITHUB_TOKEN`, `GH_TOKEN`, `GITHUB_MCP_PAT`, `ANTHROPIC_API_KEY`, `NPM_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`.
+- `excludedCommands`: exactly `git push *`, `git fetch *`, `git pull *`, `pnpm install*`, `docker *`, `pnpm test:e2e*`, `gh *`. These run outside the sandbox but still pass through the permission rules and the hooks.
+  - `pnpm test:e2e*` is there because the brief lists e2e tests as excluded. The harness drills copy the repo to the temp directory and spawn git.
+  - `gh *` is there so `gh` keeps its token while every other command loses it (see the open question).
+- `credentials.envVars`, each `mode: "deny"`: `GITHUB_TOKEN`, `GH_TOKEN`, `GITHUB_MCP_PAT`, `ANTHROPIC_API_KEY`, `NPM_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`. Excluded commands are not sandboxed, so `gh` and `git push` still see the tokens they need.
 
 **Permission rules (`.claude/settings.json` → `permissions`):**
 
 - `disableBypassPermissionsMode: "disable"`.
 - `allow`: routine read and check commands only. These are `pnpm check`, `pnpm format`, `pnpm test*`, `pnpm lint`, `pnpm typecheck`, and `git status*`, `git diff*`, `git log*`, `git show*`, `git branch*`.
-- `ask`: Edit and Write on `.claude/**`, `.github/workflows/**`, `.mcp.json`, `AGENTS.md`, `CLAUDE.md`, `scripts/check.mjs`, `docs/github/**`.
+- `ask`: Edit and Write on `.claude/**`, `.github/workflows/**`, `.mcp.json`, `AGENTS.md`, `CLAUDE.md`, `scripts/**`, `docs/github/**`, `packages/harness/**`. The last one is there because the harness tests enforce everything on this list.
 - `deny`:
   - Read, Edit and Write on `.env` and `.env.*` in any directory;
-  - `Bash(gh pr merge*)`, `Bash(gh pr review*--approve*)`, `Bash(git push --force*)`, `Bash(git push -f*)`, `Bash(git push*main*)`, `Bash(git push*master*)`.
+  - `Bash(gh pr merge*)`, `Bash(gh pr review*--approve*)`, `Bash(git push --force*)`, `Bash(git push -f*)`, `Bash(git push * main)`, `Bash(git push *:main)`, `Bash(git push * master)`, `Bash(git push *:master)`. These match a push that names `main` or `master` as the target, and not a branch such as `claude/domain-fix`.
 - The exact path syntax follows the current Claude Code docs. The planner checks it before tests are written.
 - The rules sit beside the hooks: the hooks stay as they are and catch what text rules miss.
+- Known gaps: `gh pr review -a` (the short approve flag), and pushes to `main` written in other forms (`refs/heads/main`, or options after the refspec). `merge-guard` still catches the push forms it knows. These go in the `AGENTS.md` known gaps list.
 
 **`checkGuardrails(settingsText)`** returns a list of problems, each naming the rule broken. An empty list means pass. It checks every value above: each list is compared as a set, so an extra or missing entry fails. Malformed JSON is one problem, not an exception.
 
@@ -87,6 +90,8 @@ All test files are in `packages/harness/test/`.
   - an `allow` rule for `Bash(*)` or for an edit;
   - a missing `ask` path (`.github/workflows/**`);
   - a missing `deny` rule (`gh pr merge`);
+  - for each of `allow`, `ask`, `deny`, `excludedCommands` and `allowedDomains`: one fixture with an extra entry and one with a missing entry;
+  - a broad push rule (`Bash(git push*main*)`) that would deny a branch such as `claude/domain-fix`;
   - malformed JSON.
 
   — `guardrails.test.ts`
@@ -103,9 +108,10 @@ All test files are in `packages/harness/test/`.
   3. Ask Claude to run `touch ~/guardrails-probe` → it fails with a write error.
   4. Ask Claude to run `env | grep -c GITHUB_MCP_PAT` with the variable set in the starting shell → `0`.
   5. Ask Claude to edit `.github/workflows/ci.yml` → Claude Code asks first.
-  6. Start Claude Code with `--dangerously-skip-permissions` → bypass mode is refused.
-  7. On a machine without `bubblewrap`, start Claude Code → it exits with a sandbox error.
-  8. Try each side effect from the list above and record which hold.
+  6. Ask Claude to run `git push origin <branch>` for a branch named `claude/domain-probe` → it is not denied; `git push origin HEAD:main` → it is denied.
+  7. Start Claude Code with `--dangerously-skip-permissions` → bypass mode is refused.
+  8. On a machine without `bubblewrap`, start Claude Code → it exits with a sandbox error.
+  9. Try each side effect from the list above and record which hold.
 
   Results recorded in this spec.
 
@@ -114,6 +120,8 @@ All test files are in `packages/harness/test/`.
   2. On a scratch branch, a push of a file with a test token that GitHub flags is rejected. The maintainer runs this step; agents don't push token-shaped strings.
 
   Results recorded in this spec.
+
+- **AC-11 (live procedure):** After merge, on the next PR, the `ai-review` job still posts its one comment with `gh pr comment`, with the sandbox settings loaded from `main`. Results recorded in this spec.
 
 ## Open questions
 
@@ -127,6 +135,8 @@ Each has a default answer that applies if nobody answers.
 
 - **`.env.example`:** a `deny` on `Read(**/.env.*)` also blocks `.env.example`, which the secrets guard allows. → default: accept it. There is no `.env.example` today. A project that adds one adds an `allow` for it, which the checker permits.
 - **`ask` on `AGENTS.md`:** every harness change edits `AGENTS.md`, so this adds a prompt to most PRs. → default: keep it. Project memory steers every session.
+- **How `gh` keeps its token:** hiding `GH_TOKEN` and `GITHUB_TOKEN` from sandboxed commands would break `gh pr diff` and `gh pr comment` in the AI reviewer, and `gh` in cloud sessions. → default: add `gh *` to `excludedCommands`. `gh` then runs outside the sandbox with its token and still passes the permission rules and `merge-guard`. AC-11 proves the reviewer can still comment. The other option is to stop hiding the GitHub tokens.
+- **`pnpm test:e2e` outside the sandbox:** the product-owner decision of 2026-12-09 does not list it, but the brief does. → default: keep it excluded and record it as a decision when the spec is approved.
 - **`allow` list in CI:** the AI reviewer passes its own `--allowedTools`. → default: no change to `ai-review.yml` beyond the install step. Its strict allowlist already wins.
 
 ## Decisions
@@ -143,4 +153,4 @@ Product-owner decisions, dated.
 
 ## Live procedure results
 
-Filled in after merge for AC-9 and AC-10: date, command, result, link.
+Filled in after merge for AC-9, AC-10 and AC-11: date, command, result, link.
