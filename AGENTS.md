@@ -215,7 +215,7 @@ Sandbox (`sandbox`):
 
 Permission rules (`permissions`):
 
-- `allow`: `pnpm check`, `pnpm format`, `pnpm test`, `pnpm lint`, `pnpm typecheck`, and read-only git (`status`, `diff`, `log`, `show`, `branch`).
+- `allow`: `pnpm check`, `pnpm format`, `pnpm test`, `pnpm lint`, `pnpm typecheck`, read-only git (`status`, `diff`, `log`, `show`), and exactly `git branch`, `git branch --show-current`, `git branch -a`, `git branch -r`.
 - `ask`: Edit and Write on `.claude/**`, `.github/workflows/**`, `.mcp.json`, `AGENTS.md`, `CLAUDE.md`, `scripts/**`, `docs/github/**`, `packages/harness/**`; and `pnpm install*`, `pnpm test:e2e*`.
 - `deny`: Read, Edit and Write on `.env` and `.env.*` anywhere; `gh pr merge`, `gh pr review --approve`, force-push, and a push that names `main` or `master` as the target.
 - `disableBypassPermissionsMode: "disable"`: `--dangerously-skip-permissions` is refused.

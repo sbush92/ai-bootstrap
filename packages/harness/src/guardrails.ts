@@ -38,11 +38,11 @@ export const ALLOW_RULES = [
   "Bash(git diff*)",
   "Bash(git log*)",
   "Bash(git show*)",
-  "Bash(git branch*)",
+  "Bash(git branch)",
+  "Bash(git branch --show-current)",
+  "Bash(git branch -a)",
+  "Bash(git branch -r)",
 ];
-
-/** An allow entry a project may add; the `.env.*` deny rule still wins over it. */
-const OPTIONAL_ALLOW = ["Read(**/.env.example)"];
 
 /** Paths whose edits ask first: the files that steer the harness. */
 const ASK_PATHS = [
@@ -90,7 +90,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** Compares a list as a set; each problem names `key`. */
-function sameSet(key: string, actual: unknown, expected: string[], optional: string[] = []) {
+function sameSet(key: string, actual: unknown, expected: string[]) {
   if (!Array.isArray(actual)) return [`${key}: must be a list of ${expected.length} entries`];
   const problems: string[] = [];
   const seen = new Set<string>();
@@ -98,7 +98,7 @@ function sameSet(key: string, actual: unknown, expected: string[], optional: str
     const text = JSON.stringify(item);
     if (typeof item !== "string") problems.push(`${key}: entry ${text} is not a string`);
     else if (seen.has(item)) problems.push(`${key}: duplicate ${text}`);
-    else if (!expected.includes(item) && !optional.includes(item)) {
+    else if (!expected.includes(item)) {
       problems.push(`${key}: extra ${text}`);
     }
     if (typeof item === "string") seen.add(item);
@@ -181,7 +181,7 @@ function permissionProblems(permissions: unknown): string[] {
       `permissions.disableBypassPermissionsMode must be "disable", got ${JSON.stringify(permissions.disableBypassPermissionsMode)}`,
     );
   }
-  problems.push(...sameSet("permissions.allow", permissions.allow, ALLOW_RULES, OPTIONAL_ALLOW));
+  problems.push(...sameSet("permissions.allow", permissions.allow, ALLOW_RULES));
   problems.push(...sameSet("permissions.ask", permissions.ask, ASK_RULES));
   problems.push(...sameSet("permissions.deny", permissions.deny, DENY_RULES));
   const globs = bashGlobs(permissions.deny);
