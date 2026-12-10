@@ -63,7 +63,7 @@ Agents open PRs, CI runs `pnpm check`, and a human merges. Today the PR body liv
   - a tool allowlist of exactly: `Read`, `Grep`, `Glob`, `Bash(git diff:*)`, `Bash(git log:*)`, `Bash(git show:*)`, `Bash(gh pr diff:*)`, `Bash(gh pr comment:*)`.
 - If the spec line is missing or invalid, the job fails with the `pr-spec-path:` message, and the reviewer does not run.
 - The action loads `.claude/` and `AGENTS.md` from the **base branch**: a change to the reviewer reaches CI only after it merges. Its comments may describe base-branch files as changes; check against the committed diff.
-- Hooks: the project's hooks load in the action as in any session. The reviewer only reads, so `stop-check` finds a clean tree and allows at once.
+- Hooks: the project's hooks load in the action as in any session. The reviewer only reads, but the action restores `.claude/` and `AGENTS.md` from the base branch, so on a PR that changes them the tree is dirty and `stop-check` may run `pnpm check` (no `node_modules` in this job) and block the stop once. On PR #9 the job still ended 16 s after the review comment. Skipping `stop-check` in CI, if wanted, is its own PR.
 
 **Ruleset (`docs/github/ruleset-main.json`)** for the default branch: block deletion and force-push (`non_fast_forward`), require a pull request (0 approvals: one maintainer), and require the `check` status check to pass on an up-to-date branch. No bypass actors. The maintainer applies it with:
 
