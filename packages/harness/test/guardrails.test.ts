@@ -1,0 +1,256 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { parse } from "yaml";
+import { sectionText, tableUnder } from "../src/markdown.js";
+import { repoRoot } from "../src/repo.js";
+
+/** The checker under test. Loaded per test, so each test fails on its own. */
+const load = () => import("../src/guardrails.js");
+
+/** Reads a repo file. Called inside each test, so a missing file fails only its criterion. */
+const read = (path: string) => readFileSync(join(repoRoot, path), "utf8");
+
+const fixturesDir = join(import.meta.dirname, "fixtures/guardrails");
+const fixture = (path: string) => readFileSync(join(fixturesDir, path), "utf8");
+
+interface BadCase {
+  file: string;
+  ruleWord: string;
+  note: string;
+}
+
+const cases = JSON.parse(fixture("cases.json")) as BadCase[];
+const badFiles = readdirSync(join(fixturesDir, "bad")).sort();
+
+/** Every case the spec lists under AC-2, by the plan's file names. */
+const SPEC_CASES = [
+  "sandbox-disabled.json",
+  "fail-if-unavailable-missing.json",
+  "unsandboxed-allowed.json",
+  "domains-extra-star.json",
+  "domains-extra-example.json",
+  "domains-missing.json",
+  "excluded-extra-bash.json",
+  "excluded-missing.json",
+  "allow-write.json",
+  "credential-missing.json",
+  "bypass-not-disabled.json",
+  "allow-bash-star.json",
+  "allow-edit.json",
+  "allow-missing.json",
+  "allow-extra.json",
+  "ask-missing-workflows.json",
+  "ask-extra.json",
+  "deny-missing-merge.json",
+  "deny-extra.json",
+  "deny-broad-push.json",
+  "malformed.json.txt",
+];
+
+/** Cases with nothing to name but the file: exactly one problem, no exception. */
+const SINGLE_PROBLEM = ["malformed.json.txt"];
+
+// ---------- AC-6: the Limits table ----------
+
+interface HookEntry {
+  command?: string;
+  timeout?: number;
+}
+interface Settings {
+  hooks?: Record<string, Array<{ hooks?: HookEntry[] }>>;
+}
+
+/** The timeout of the hook whose command ends in `run.sh <name>`. */
+function hookTimeout(settingsText: string, name: string): number | undefined {
+  const settings = JSON.parse(settingsText) as Settings;
+  for (const groups of Object.values(settings.hooks ?? {})) {
+    for (const group of groups) {
+      for (const hook of group.hooks ?? []) {
+        if (hook.command?.endsWith(`run.sh ${name}`)) return hook.timeout;
+      }
+    }
+  }
+  return undefined;
+}
+
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const maxTurns = (text: string, n: number) => new RegExp(`^maxTurns: ${n}$`, "m").test(text);
+
+/**
+ * One check per Limits row, keyed by the row's exact Limit text. Each gets the
+ * text of the row's "Set in" file and the row's value.
+ */
+const LIMIT_PATTERNS: Record<string, (text: string, n: number) => boolean> = {
+  "Review rounds with blocking findings before asking a human": (text, n) =>
+    sectionText(text, "Subagents").replace(/\*\*/g, "").includes(`${n} review rounds`),
+  "CI fix rounds before asking a human": (text, n) => text.includes(`${n} CI fix rounds`),
+  "`planner` maxTurns": maxTurns,
+  "`test-writer` maxTurns": maxTurns,
+  "`implementer` maxTurns": maxTurns,
+  "`reviewer` maxTurns": maxTurns,
+  "CI reviewer `--max-turns`": (text, n) => new RegExp(`--max-turns ${n}(?![0-9])`).test(text),
+  "Stop-check blocks per stop": (text, n) =>
+    new RegExp(`Blocks per stop: ${n}(?![0-9])`).test(text),
+  "`after-edit` hook timeout": (text, n) => hookTimeout(text, "after-edit") === n,
+  "`stop-check` hook timeout": (text, n) => hookTimeout(text, "stop-check") === n,
+  "CI job timeout": (text, n) => {
+    const workflow = parse(text) as { jobs?: { check?: Record<string, unknown> } };
+    return workflow.jobs?.check?.["timeout-minutes"] === n;
+  },
+};
+
+/** The file a "Set in" cell names: its first backticked path, or AGENTS.md for "this file". */
+function setInPath(cell: string): string | undefined {
+  const quoted = /`([^`]+)`/.exec(cell);
+  if (quoted) return quoted[1];
+  if (cell.startsWith("this file")) return "AGENTS.md";
+  return undefined;
+}
+
+// ---------- AC-8 ----------
+
+const DOMAINS = ["registry.npmjs.org", "github.com", "api.github.com", "*.githubusercontent.com"];
+const EXCLUDED = [
+  "git push *",
+  "git fetch *",
+  "git pull *",
+  "pnpm install*",
+  "docker *",
+  "pnpm test:e2e*",
+  "gh *",
+];
+
+describe("guardrails", () => {
+  it("AC-1: the repo .claude/settings.json passes checkGuardrails() with no problems", async () => {
+    const { checkGuardrails } = await load();
+    expect(checkGuardrails(read(".claude/settings.json"))).toEqual([]);
+  });
+
+  for (const c of cases) {
+    it(`AC-2: bad/${c.file} is rejected naming "${c.ruleWord}"`, async () => {
+      const { checkGuardrails } = await load();
+      const problems = checkGuardrails(fixture(`bad/${c.file}`));
+      expect(
+        problems.some((p: string) => p.includes(c.ruleWord)),
+        `bad/${c.file} (${c.note}): a problem containing "${c.ruleWord}"; got ${JSON.stringify(problems)}`,
+      ).toBe(true);
+      if (SINGLE_PROBLEM.includes(c.file)) expect(problems).toHaveLength(1);
+    });
+  }
+
+  it("AC-2: the bad fixtures cover every case the spec lists", () => {
+    const files = cases.map((c) => c.file);
+    expect(files).toEqual(expect.arrayContaining(SPEC_CASES));
+    expect([...files].sort(), "every bad/ file is in cases.json, and no more").toEqual(badFiles);
+    for (const file of badFiles.filter((f) => f.endsWith(".json"))) {
+      expect(
+        () => JSON.parse(fixture(`bad/${file}`)) as unknown,
+        `bad/${file} parses`,
+      ).not.toThrow();
+    }
+    expect(() => JSON.parse(fixture("bad/malformed.json.txt")) as unknown).toThrow();
+  });
+
+  it("AC-6: every Limits row's value is found in its Set in file by that row's pattern", () => {
+    const rows = tableUnder(read("AGENTS.md"), "Limits");
+    expect(rows.length, "AGENTS.md has a Limits table").toBeGreaterThan(0);
+    const failures: string[] = [];
+    for (const row of rows) {
+      const limit = row["Limit"] ?? "";
+      const value = Number.parseInt(row["Value"] ?? "", 10);
+      const path = setInPath(row["Set in"] ?? "");
+      const pattern = LIMIT_PATTERNS[limit];
+      if (!pattern) {
+        failures.push(`${limit}: no pattern for this row`);
+        continue;
+      }
+      if (Number.isNaN(value)) {
+        failures.push(`${limit}: value ${JSON.stringify(row["Value"])} has no leading integer`);
+        continue;
+      }
+      if (!path) {
+        failures.push(`${limit}: Set in ${JSON.stringify(row["Set in"])} names no file`);
+        continue;
+      }
+      let text: string;
+      try {
+        text = read(path);
+      } catch {
+        failures.push(`${limit}: ${path} cannot be read`);
+        continue;
+      }
+      if (!pattern(text, value)) failures.push(`${limit}: ${value} not found in ${path}`);
+    }
+    expect(failures).toEqual([]);
+  });
+
+  it("AC-7: .gitignore, .prettierignore and eslint.config.js ignore .claude/worktrees/ (regression guard; can't fail first)", () => {
+    for (const file of [".gitignore", ".prettierignore"]) {
+      expect(
+        read(file)
+          .split("\n")
+          .map((l) => l.trim()),
+        file,
+      ).toContain(".claude/worktrees/");
+    }
+    const ignores = /ignores:\s*\[([^\]]*)\]/.exec(read("eslint.config.js"));
+    expect(ignores, "eslint.config.js has an ignores array").not.toBeNull();
+    expect(ignores?.[1]).toMatch(new RegExp(`["']${escape(".claude/worktrees/")}["']`));
+  });
+
+  it("AC-8: AGENTS.md Guardrails section names the sandbox, rules, worktree rule and secret scanning command; Status lists guardrails", () => {
+    const agents = read("AGENTS.md");
+    const section = sectionText(agents, "Guardrails");
+    expect(section.trim(), "Guardrails section exists").not.toBe("");
+    expect(section).not.toContain("Planned (Layer 10).");
+    const required = [
+      "sandbox",
+      "failIfUnavailable",
+      ...DOMAINS,
+      ...EXCLUDED,
+      "allow",
+      "ask",
+      "deny",
+      "disableBypassPermissionsMode",
+      "worktree",
+      "claude --worktree",
+      "pnpm install",
+      "security_and_analysis",
+      "secret_scanning_push_protection",
+    ];
+    const missing = required.filter((text) => !section.includes(text));
+    expect(missing, "texts missing from the Guardrails section").toEqual([]);
+
+    const exists = sectionText(agents, "Status")
+      .split("\n")
+      .find((l) => l.startsWith("- **Exists:**"));
+    expect(exists, "Status has an **Exists:** line").toBeDefined();
+    expect(exists).toContain("guardrails");
+  });
+
+  it("AC-12: ai-review.yml installs bubblewrap and socat, sets the AppArmor sysctl and checks bwrap before the review step", () => {
+    const workflow = parse(read(".github/workflows/ai-review.yml")) as {
+      jobs: Record<string, { steps: Array<Record<string, unknown>> }>;
+    };
+    const steps = workflow.jobs["ai-review"]?.steps ?? [];
+    const review = steps.findIndex(
+      (s) => typeof s.uses === "string" && s.uses.startsWith("anthropics/claude-code-action"),
+    );
+    expect(review, "the review step exists").toBeGreaterThanOrEqual(0);
+    const needed = [
+      "bubblewrap",
+      "socat",
+      "kernel.apparmor_restrict_unprivileged_userns=0",
+      "bwrap --ro-bind / / true",
+    ];
+    const install = steps.findIndex(
+      (s) => typeof s.run === "string" && needed.every((text) => (s.run as string).includes(text)),
+    );
+    expect(install, `a step whose run holds ${needed.join(", ")}`).toBeGreaterThanOrEqual(0);
+    expect(install, "the install step comes before the review step").toBeLessThan(review);
+    expect(steps[install]?.["continue-on-error"], "the install step may not fail open").toBe(
+      undefined,
+    );
+  });
+});

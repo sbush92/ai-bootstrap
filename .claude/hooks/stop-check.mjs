@@ -2,6 +2,7 @@
 // On a dirty tree, runs `pnpm check` and blocks the stop once if it fails.
 // A clean tree, or a stop that was already blocked once, is allowed.
 // Anything that goes wrong (no git, no pnpm, a timeout) warns and allows.
+// Blocks per stop: 1 (AGENTS.md Limits). stop_hook_active lets the second stop through.
 import { spawnSync } from "node:child_process";
 import { closeSync, mkdtempSync, openSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

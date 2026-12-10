@@ -6,7 +6,7 @@
 
 ## Status
 
-- **Exists:** this file, `CLAUDE.md`, the spec system (`docs/specs/`), the harness plan (`docs/harness-plan.md`), the check command, the pre-commit hook, CI, `packages/harness`, `packages/test-utils` (network guard, `cleanEnv()`), the test tiers (`docs/testing.md`), the subagents (`.claude/agents/`), the skills (`.claude/skills/`), the hooks (`.claude/hooks/`, `.claude/settings.json`), the read-only GitHub MCP server (`.mcp.json`) and the PR loop (PR template, AI reviewer, CODEOWNERS, ruleset file).
+- **Exists:** this file, `CLAUDE.md`, the spec system (`docs/specs/`), the harness plan (`docs/harness-plan.md`), the check command, the pre-commit hook, CI, `packages/harness`, `packages/test-utils` (network guard, `cleanEnv()`), the test tiers (`docs/testing.md`), the subagents (`.claude/agents/`), the skills (`.claude/skills/`), the hooks (`.claude/hooks/`, `.claude/settings.json`), the read-only GitHub MCP server (`.mcp.json`), the PR loop (PR template, AI reviewer, CODEOWNERS, ruleset file) and the guardrails (sandbox, permission rules, credential scan).
 - **Planned:** everything else, one layer per PR, in the order in `docs/harness-plan.md`. Commands below marked _planned_ do not work yet.
 
 ## Commands
@@ -42,7 +42,7 @@ grep -rn "AC-3:" packages # find the test that proves a criterion
 | `.claude/agents/`                  | Subagents: `planner`, `test-writer`, `implementer`, `reviewer`.                       |
 | `.claude/skills/`                  | Skills: `write-spec`, `implement-spec`, `add-package`, `open-pr`.                     |
 | `.claude/hooks/`                   | Hooks: `run.sh` launcher, `secrets-guard`, `merge-guard`, `after-edit`, `stop-check`. |
-| `.claude/settings.json`            | Registers the hooks. Permission rules come with guardrails (Layer 10).                |
+| `.claude/settings.json`            | Hooks, sandbox and permission rules. See Hooks and Guardrails.                        |
 
 ## Dependency rules
 
@@ -188,6 +188,7 @@ Spec: `docs/specs/pr-loop.md`. A human merges every PR. Agents never merge, appr
 - **AI reviewer:** `.github/workflows/ai-review.yml` runs the `reviewer` agent on each non-draft PR from this repository and keeps one comment per PR, updated on each push. It is advisory, not a required check. A missing or invalid `Spec:` line fails it with a `pr-spec-path:` message.
 - The AI reviewer loads `.claude/` and `AGENTS.md` from the **base branch**: a change to the reviewer reaches CI only after it merges. Check its comments against the committed diff.
 - It needs the `ANTHROPIC_API_KEY` repository secret (human setup).
+- It installs `bubblewrap` and `socat` before the review step, so the reviewer starts with the sandbox on (see Guardrails).
 - **CODEOWNERS:** `.github/CODEOWNERS` requests the maintainer's review. Requested, not required.
 - **Ruleset:** `docs/github/ruleset-main.json` blocks deletion and force-push on `main`, requires a PR and requires `check` to pass on an up-to-date branch. The maintainer applies it once, by hand; agents never do:
 
@@ -196,11 +197,54 @@ Spec: `docs/specs/pr-loop.md`. A human merges every PR. Agents never merge, appr
   ```
 
 - Merge only after every check has **finished** and is green. A check still running is not a pass.
-- A project that copies the template changes `@sbush92` in `.github/CODEOWNERS` and `sbush92/ai-bootstrap` in the ruleset command.
+- A project that copies the template changes `@sbush92` in `.github/CODEOWNERS`, and `sbush92/ai-bootstrap` in the ruleset command and the secret scanning command (Guardrails).
 
 ## Guardrails
 
-Planned (Layer 10).
+Spec: `docs/specs/guardrails.md`. Set in `.claude/settings.json`; `checkGuardrails()` in `packages/harness/src/guardrails.ts` checks every value.
+
+Sandbox (`sandbox`):
+
+- `enabled: true`, `failIfUnavailable: true`, `allowUnsandboxedCommands: false`. Fails closed: Claude Code exits at startup if the sandbox can't start. On Linux it needs `bubblewrap` and `socat`.
+- Shell commands write only in the repo and the temp directory. There is no `allowWrite` entry.
+- Network allowlist (`network.allowedDomains`): `registry.npmjs.org`, `github.com`, `api.github.com`, `*.githubusercontent.com`. Any other host prompts the human.
+- Excluded commands run outside the sandbox, but still pass the permission rules and the hooks: `git push *`, `git fetch *`, `git pull *`, `pnpm install*`, `docker *`, `pnpm test:e2e*`, `gh *`.
+- A chained command (`a && b`) runs sandboxed unless every part matches an excluded command.
+- Hidden from sandboxed commands (`credentials.envVars`, `mode: "deny"`): `GITHUB_TOKEN`, `GH_TOKEN`, `GITHUB_MCP_PAT`, `ANTHROPIC_API_KEY`, `NPM_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`. Excluded commands still see them, so `gh` and `git push` work.
+- Cloud sessions need `bubblewrap` and `socat` in the environment's setup script (human step). Without them the session fails at startup.
+
+Permission rules (`permissions`):
+
+- `allow`: `pnpm check`, `pnpm format`, `pnpm test`, `pnpm lint`, `pnpm typecheck`, and read-only git (`status`, `diff`, `log`, `show`, `branch`).
+- `ask`: Edit and Write on `.claude/**`, `.github/workflows/**`, `.mcp.json`, `AGENTS.md`, `CLAUDE.md`, `scripts/**`, `docs/github/**`, `packages/harness/**`; and `pnpm install*`, `pnpm test:e2e*`.
+- `deny`: Read, Edit and Write on `.env` and `.env.*` anywhere; `gh pr merge`, `gh pr review --approve`, force-push, and a push that names `main` or `master` as the target.
+- `disableBypassPermissionsMode: "disable"`: `--dangerously-skip-permissions` is refused.
+- `.env.example` is blocked too: deny beats allow. A project that needs it narrows the deny rule in settings and in `checkGuardrails()`.
+
+Worktrees:
+
+- Each agent session works in its own worktree: `claude --worktree`, or a worktree under `.claude/worktrees/` (ignored by git, Prettier and ESLint).
+- Run `pnpm install` first in a new worktree.
+
+Credential scan:
+
+- `credentials.test.ts` runs `scanCredentials()` over every tracked file. `checkMcpConfig()` uses the same `TOKEN_SHAPES`.
+- A test fixture that needs a fake token puts `credential-scan: allow` on that line.
+
+Secret scanning (maintainer only, once; agents only give the command):
+
+```sh
+gh api -X PATCH repos/sbush92/ai-bootstrap -f "security_and_analysis[secret_scanning][status]=enabled" -f "security_and_analysis[secret_scanning_push_protection][status]=enabled"
+```
+
+Known gaps:
+
+- `gh pr review -a` (the short approve flag) is not denied.
+- Pushes to `main` written as `refs/heads/main`, or with options after the refspec, are not denied. `merge-guard` still catches the forms it knows.
+- A bare `git push` may not match `git push *`, so it may run sandboxed. Use `git push origin <branch>`.
+- Excluded commands run repo or dependency code without the sandbox, with tokens visible and no network fence: `pnpm install` (lifecycle scripts), `pnpm test:e2e` (any `*.e2e.test.ts`), `gh`, `git push`/`fetch`/`pull`, `docker`.
+- `ask` covers Edit and Write only. A Bash write (`sed -i AGENTS.md`) is not prompted; the sandbox still limits it to the repo.
+- The credential scan ignores a token right after a letter, digit, `+`, `/`, `_` or `-`, so base64 hashes in `pnpm-lock.yaml` don't match. A token in a URL path (`https://ghp_…@github.com`) is missed; GitHub push protection (AC-10) is the backstop.
 
 ## Learning loop
 
