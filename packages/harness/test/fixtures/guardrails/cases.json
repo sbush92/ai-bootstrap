@@ -56,23 +56,39 @@
   },
   {
     "file": "allow-bash-star.json",
-    "ruleWord": "allow",
+    "ruleWord": "permissions.allow",
+    "entry": "Bash(*)",
     "note": "An allow rule for Bash(*)."
   },
   {
     "file": "allow-edit.json",
-    "ruleWord": "allow",
+    "ruleWord": "permissions.allow",
+    "entry": "Edit(/src/**)",
     "note": "An allow rule for an edit: Edit(/src/**)."
   },
   {
     "file": "allow-missing.json",
-    "ruleWord": "allow",
+    "ruleWord": "permissions.allow",
+    "entry": "Bash(pnpm format)",
     "note": "Bash(pnpm format) is missing from allow."
   },
   {
     "file": "allow-extra.json",
-    "ruleWord": "allow",
+    "ruleWord": "permissions.allow",
+    "entry": "Bash(git stash*)",
     "note": "An extra allow rule: Bash(git stash*)."
+  },
+  {
+    "file": "allow-git-branch-wildcard.json",
+    "ruleWord": "permissions.allow",
+    "entry": "Bash(git branch*)",
+    "note": "Bash(git branch*) in allow instead of the four exact git branch rules; it would auto-allow git branch -D."
+  },
+  {
+    "file": "allow-env-example.json",
+    "ruleWord": "permissions.allow",
+    "entry": "Read(**/.env.example)",
+    "note": "An extra allow rule: Read(**/.env.example). The deny rule wins, so it does nothing."
   },
   {
     "file": "ask-missing-workflows.json",
@@ -81,7 +97,8 @@
   },
   {
     "file": "ask-extra.json",
-    "ruleWord": "ask",
+    "ruleWord": "permissions.ask",
+    "entry": "Edit(/README.md)",
     "note": "An extra ask rule: Edit(/README.md)."
   },
   {
@@ -91,7 +108,8 @@
   },
   {
     "file": "deny-extra.json",
-    "ruleWord": "deny",
+    "ruleWord": "permissions.deny",
+    "entry": "Bash(rm -rf *)",
     "note": "An extra deny rule: Bash(rm -rf *)."
   },
   {

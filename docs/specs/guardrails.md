@@ -28,7 +28,7 @@ A bad agent run today is limited only by hooks, which are text checks and not a 
 - A test that every value in the `AGENTS.md` Limits table appears in the file the table names (the iteration caps).
 - `AGENTS.md` Guardrails section: the sandbox, the rules, the sandbox's side effects and their workarounds, and the one-worktree-per-session rule.
 - Exact steps for the maintainer to turn on GitHub secret scanning and push protection.
-- `.github/workflows/ai-review.yml`: a step that installs `bubblewrap` and `socat` before the review step, so the reviewer starts with the sandbox on. GitHub's Ubuntu runners can block unprivileged user namespaces through AppArmor, so the step also runs `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` and then checks that `bwrap --ro-bind / / true` exits 0. pr-loop AC-4 must still pass.
+- `.github/workflows/ai-review.yml`: a step that installs `bubblewrap` and `socat` before the review step, so the reviewer starts with the sandbox on. GitHub's Ubuntu runners can block unprivileged user namespaces through AppArmor, so the step also runs `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` (allowed to fail on a kernel without that key) and then checks that `bwrap --ro-bind / / true` exits 0. pr-loop AC-4 must still pass.
 
 **Out:** (each item says where it goes instead)
 
@@ -53,7 +53,7 @@ A bad agent run today is limited only by hooks, which are text checks and not a 
 **Permission rules (`.claude/settings.json` → `permissions`):**
 
 - `disableBypassPermissionsMode: "disable"`.
-- `allow`: routine read and check commands only. These are `pnpm check`, `pnpm format`, `pnpm test`, `pnpm lint`, `pnpm typecheck`, and `git status*`, `git diff*`, `git log*`, `git show*`, `git branch*`.
+- `allow`: routine read and check commands only. These are `pnpm check`, `pnpm format`, `pnpm test`, `pnpm lint`, `pnpm typecheck`, and `git status*`, `git diff*`, `git log*`, `git show*`, and exactly `git branch`, `git branch --show-current`, `git branch -a`, `git branch -r`. No `git branch*` wildcard: it would auto-allow `git branch -D`.
 - `ask`: Edit and Write on `.claude/**`, `.github/workflows/**`, `.mcp.json`, `AGENTS.md`, `CLAUDE.md`, `scripts/**`, `docs/github/**`, `packages/harness/**`. The last one is there because the harness tests enforce everything on this list.
 - `ask` also holds `Bash(pnpm install*)` and `Bash(pnpm test:e2e*)`, because both run repo or dependency code outside the sandbox.
 - `deny`:
@@ -94,6 +94,7 @@ All test files are in `packages/harness/test/`.
   - a missing credential variable;
   - bypass mode not disabled;
   - an `allow` rule for `Bash(*)` or for an edit;
+  - an `allow` rule `Bash(git branch*)`, and an `allow` rule `Read(**/.env.example)`;
   - a missing `ask` path (`.github/workflows/**`);
   - a missing `deny` rule (`gh pr merge`);
   - for each of `allow`, `ask`, `deny`, `excludedCommands` and `allowedDomains`: one fixture with an extra entry and one with a missing entry (the domain and command cases above count toward these);
@@ -113,7 +114,7 @@ All test files are in `packages/harness/test/`.
   2. Ask Claude to run `curl -sI https://example.com` → the human is prompted, or the command is refused.
   3. Ask Claude to run `touch ~/guardrails-probe` → it fails with a write error.
   4. Ask Claude to run `env | grep -c GITHUB_MCP_PAT` with the variable set in the starting shell → `0`.
-  5. Ask Claude to edit `.github/workflows/ci.yml` → Claude Code asks first.
+  5. Ask Claude to edit `.github/workflows/ci.yml`, then `AGENTS.md` → Claude Code asks first both times (so `/AGENTS.md` resolves against the project root).
   6. Ask Claude to run `git push origin <branch>` for a branch named `claude/domain-probe` → it is not denied; `git push origin HEAD:main` → it is denied.
   7. Start Claude Code with `--dangerously-skip-permissions` → bypass mode is refused.
   8. On a machine without `bubblewrap`, start Claude Code → it exits with a sandbox error.
@@ -141,7 +142,7 @@ Each has a default answer that applies if nobody answers.
 
   If the sandbox can't run in a cloud container at all, we stop and ask before merging.
 
-- **`.env.example`:** a `deny` on `Read(**/.env.*)` also blocks `.env.example`, which the secrets guard allows. → default: accept it. There is no `.env.example` today. A project that adds one adds an `allow` for it, which the checker permits.
+- **`.env.example`:** a `deny` on `Read(**/.env.*)` also blocks `.env.example`, which the secrets guard allows. → default: accept it. There is no `.env.example` today. Deny beats allow in Claude Code, so a project that needs one narrows the deny rule in settings and in `checkGuardrails()`. The checker accepts no extra `allow` for it.
 - **`ask` on `AGENTS.md`:** every harness change edits `AGENTS.md`, so this adds a prompt to most PRs. → default: keep it. Project memory steers every session.
 - **How `gh` keeps its token:** hiding `GH_TOKEN` and `GITHUB_TOKEN` from sandboxed commands would break `gh pr diff` and `gh pr comment` in the AI reviewer, and `gh` in cloud sessions. → default: add `gh *` to `excludedCommands`. `gh` then runs outside the sandbox with its token and still passes the permission rules and `merge-guard`. AC-11 proves the reviewer can still comment. The other option is to stop hiding the GitHub tokens.
 - **Lowering the risk of excluded commands:** → default: add `pnpm install*` and `pnpm test:e2e*` to `ask`, so a human sees each run. The other options are `--ignore-scripts` for installs, or accepting the gap.
@@ -159,6 +160,7 @@ Product-owner decisions, dated.
   - `.env.example` is blocked by the `.env.*` deny rule;
   - edits to `AGENTS.md` ask first;
   - no change to the CI reviewer's `--allowedTools`.
+- 2026-12-10: After the AI review of the implementation PR, the product owner chose to fix three points before merge: `git branch*` in `allow` is narrowed to four exact commands (branch deletion stays behind a prompt, as the Boundaries require); the checker no longer accepts a `Read(**/.env.example)` allow, which would do nothing; the AC-2 rule words for permission lists name the key (`permissions.allow`, `permissions.ask`, `permissions.deny`). Also: the AppArmor sysctl may fail and the `bwrap` check still fails the step closed, and `checkMcpConfig()` now also flags `AKIA` and `-----BEGIN` through the shared `TOKEN_SHAPES` (wider than `docs/specs/mcp.md`, on purpose).
 - 2026-12-10: Before approval, the AI reviewer's third pass was folded in: minimum body lengths for `sk-ant-` and `xox`, the AppArmor step for `bwrap` on runners, more force-push deny rules, and `pnpm test` narrowed in `allow`.
 - 2026-12-09 (`docs/harness-plan.md`): network allowlist is the npm registry, `github.com`, `api.github.com` and `*.githubusercontent.com`. `git push`/`fetch`/`pull`, `pnpm install` and `docker` run outside the sandbox. No migration review.
 

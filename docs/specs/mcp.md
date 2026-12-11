@@ -77,7 +77,7 @@ Never in `~/.bashrc`, a dotfile, `.mcp.json` or shell history.
 Rules for every server:
 
 - the server name has a rule set (only `github` today);
-- no value anywhere in the file looks like a literal token (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`, `sk-`, `xox`), and every `${…}` reference names a variable, not a value.
+- no value anywhere in the file looks like a literal token (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`, `sk-`, `xox`), and every `${…}` reference names a variable, not a value. Since guardrails (Layer 10), the prefixes come from the shared `TOKEN_SHAPES` in `packages/harness/src/credentials.ts`, which also adds `AKIA` and `-----BEGIN` (see `docs/specs/guardrails.md`, Decisions, 2026-12-10).
 
 Malformed JSON, or a file without `mcpServers`, is one problem, not an exception.
 

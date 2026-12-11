@@ -17,6 +17,8 @@ const fixture = (path: string) => readFileSync(join(fixturesDir, path), "utf8");
 interface BadCase {
   file: string;
   ruleWord: string;
+  /** The list entry the case adds or drops. When set, one problem must hold both it and the rule word. */
+  entry?: string;
   note: string;
 }
 
@@ -40,6 +42,8 @@ const SPEC_CASES = [
   "allow-edit.json",
   "allow-missing.json",
   "allow-extra.json",
+  "allow-git-branch-wildcard.json",
+  "allow-env-example.json",
   "ask-missing-workflows.json",
   "ask-extra.json",
   "deny-missing-merge.json",
@@ -131,9 +135,10 @@ describe("guardrails", () => {
     it(`AC-2: bad/${c.file} is rejected naming "${c.ruleWord}"`, async () => {
       const { checkGuardrails } = await load();
       const problems = checkGuardrails(fixture(`bad/${c.file}`));
+      const wanted = c.entry === undefined ? [c.ruleWord] : [c.ruleWord, c.entry];
       expect(
-        problems.some((p: string) => p.includes(c.ruleWord)),
-        `bad/${c.file} (${c.note}): a problem containing "${c.ruleWord}"; got ${JSON.stringify(problems)}`,
+        problems.some((p: string) => wanted.every((text) => p.includes(text))),
+        `bad/${c.file} (${c.note}): a problem containing ${wanted.map((t) => `"${t}"`).join(" and ")}; got ${JSON.stringify(problems)}`,
       ).toBe(true);
       if (SINGLE_PROBLEM.includes(c.file)) expect(problems).toHaveLength(1);
     });
