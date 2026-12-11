@@ -188,7 +188,7 @@ Spec: `docs/specs/pr-loop.md`. A human merges every PR. Agents never merge, appr
 - **AI reviewer:** `.github/workflows/ai-review.yml` runs the `reviewer` agent on each non-draft PR from this repository and keeps one comment per PR, updated on each push. It is advisory, not a required check. A missing or invalid `Spec:` line fails it with a `pr-spec-path:` message.
 - The AI reviewer loads `.claude/` and `AGENTS.md` from the **base branch**: a change to the reviewer reaches CI only after it merges. Check its comments against the committed diff.
 - It needs the `ANTHROPIC_API_KEY` repository secret (human setup).
-- It runs the reviewer with the sandbox off (`--settings '{"sandbox":{"enabled":false}}'` in `claude_args`): hosted runners lack `CAP_SYS_ADMIN` for the nested sandbox. The reviewer may run only its `--allowedTools` list plus the project `allow` rules, and credential hiding is off in CI. The job runs no `pnpm install`, so PR code does not run.
+- It runs the reviewer with the sandbox off: hosted runners lack `CAP_SYS_ADMIN` for the nested sandbox. The `--settings` JSON in `claude_args` turns the sandbox off and denies `pnpm`, `npm`, `npx` and `node`, so PR code (such as `scripts/check.mjs` behind `pnpm check`) does not run. The reviewer keeps its read-only `--allowedTools`, and credential hiding is off in CI. The job runs no `pnpm install`.
 - **CODEOWNERS:** `.github/CODEOWNERS` requests the maintainer's review. Requested, not required.
 - **Ruleset:** `docs/github/ruleset-main.json` blocks deletion and force-push on `main`, requires a PR and requires `check` to pass on an up-to-date branch. The maintainer applies it once, by hand; agents never do:
 
@@ -205,7 +205,7 @@ Spec: `docs/specs/guardrails.md`. Set in `.claude/settings.json`; `checkGuardrai
 
 Sandbox (`sandbox`):
 
-- `enabled: true`, `failIfUnavailable: true`, `allowUnsandboxedCommands: false`. Fails closed: Claude Code exits at startup if the sandbox can't start. On Linux it needs `bubblewrap` and `socat`.
+- `enabled: true`, `failIfUnavailable: true`, `allowUnsandboxedCommands: false`. Fails closed: Claude Code exits at startup if the sandbox can't start. On Linux it needs `bubblewrap` and `socat`. The CI reviewer is the exception: it runs with the sandbox off (see Pull requests).
 - Shell commands write only in the repo and the temp directory. There is no `allowWrite` entry.
 - Network allowlist (`network.allowedDomains`): `registry.npmjs.org`, `github.com`, `api.github.com`, `*.githubusercontent.com`. Any other host prompts the human.
 - Excluded commands run outside the sandbox, but still pass the permission rules and the hooks: `git push *`, `git fetch *`, `git pull *`, `pnpm install*`, `docker *`, `pnpm test:e2e*`, `gh *`.

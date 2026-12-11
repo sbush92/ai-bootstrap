@@ -234,7 +234,7 @@ describe("guardrails", () => {
     expect(exists).toContain("guardrails");
   });
 
-  it("AC-13: ai-review.yml runs the reviewer with the sandbox off and installs no sandbox", () => {
+  it("AC-13: ai-review.yml runs the reviewer with the sandbox off, denies pnpm/npm/npx/node and installs no sandbox", () => {
     const workflow = parse(read(".github/workflows/ai-review.yml")) as {
       jobs: Record<string, { steps: Array<Record<string, unknown>> }>;
     };
@@ -252,12 +252,18 @@ describe("guardrails", () => {
     const value = /(?:^|\s)--settings\s+'([^']*)'(?=\s|$)/.exec(text);
     expect(value, "--settings is followed by a single-quoted JSON string").not.toBeNull();
     const settings = JSON.parse(value?.[1] ?? "") as unknown;
-    expect(settings, "--settings turns the sandbox off and nothing else").toEqual({
+    expect(
+      settings,
+      "--settings turns the sandbox off and denies pnpm, npm, npx and node, and nothing else",
+    ).toEqual({
       sandbox: { enabled: false },
+      permissions: {
+        deny: ["Bash(pnpm)", "Bash(pnpm *)", "Bash(npm *)", "Bash(npx *)", "Bash(node *)"],
+      },
     });
 
     const installs = steps
-      .filter((s) => typeof s.run === "string" && /bubblewrap|socat|bwrap/.test(s.run))
+      .filter((s) => /bubblewrap|socat|bwrap/.test(JSON.stringify(s)))
       .map((s) => (typeof s.name === "string" ? s.name : "(unnamed step)"));
     expect(installs, "steps that install or run a sandbox").toEqual([]);
   });

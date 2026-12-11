@@ -46,10 +46,12 @@ jobs:
             Base ref: origin/${{ github.event.pull_request.base.ref }}
             Post your report as one PR comment with `gh pr comment ${{ github.event.pull_request.number }} --edit-last --create-if-none --body-file -`, so later runs update the same comment, and post nothing else.
           # The sandbox is off in CI only: hosted runners lack CAP_SYS_ADMIN for the
-          # nested sandbox. --allowedTools plus the project allow rules confine the
-          # reviewer; credential hiding is off here (docs/specs/guardrails.md).
+          # nested sandbox. pnpm, npm, npx and node are denied, so PR code (for
+          # example scripts/check.mjs behind `pnpm check`) cannot run. The reviewer
+          # keeps its read-only tools; credential hiding is off here
+          # (docs/specs/guardrails.md).
           claude_args: >-
-            --settings '{"sandbox":{"enabled":false}}'
+            --settings '{"sandbox":{"enabled":false},"permissions":{"deny":["Bash(pnpm)","Bash(pnpm *)","Bash(npm *)","Bash(npx *)","Bash(node *)"]}}'
             --max-turns 30
             --permission-mode default
             --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr diff:*),Bash(gh pr comment:*)"
