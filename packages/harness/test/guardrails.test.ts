@@ -234,28 +234,31 @@ describe("guardrails", () => {
     expect(exists).toContain("guardrails");
   });
 
-  it("AC-12: ai-review.yml installs bubblewrap and socat, sets the AppArmor sysctl and checks bwrap before the review step", () => {
+  it("AC-13: ai-review.yml runs the reviewer with the sandbox off and installs no sandbox", () => {
     const workflow = parse(read(".github/workflows/ai-review.yml")) as {
       jobs: Record<string, { steps: Array<Record<string, unknown>> }>;
     };
     const steps = workflow.jobs["ai-review"]?.steps ?? [];
-    const review = steps.findIndex(
+    const review = steps.find(
       (s) => typeof s.uses === "string" && s.uses.startsWith("anthropics/claude-code-action"),
     );
-    expect(review, "the review step exists").toBeGreaterThanOrEqual(0);
-    const needed = [
-      "bubblewrap",
-      "socat",
-      "kernel.apparmor_restrict_unprivileged_userns=0",
-      "bwrap --ro-bind / / true",
-    ];
-    const install = steps.findIndex(
-      (s) => typeof s.run === "string" && needed.every((text) => (s.run as string).includes(text)),
-    );
-    expect(install, `a step whose run holds ${needed.join(", ")}`).toBeGreaterThanOrEqual(0);
-    expect(install, "the install step comes before the review step").toBeLessThan(review);
-    expect(steps[install]?.["continue-on-error"], "the install step may not fail open").toBe(
-      undefined,
-    );
+    expect(review, "the review step exists").toBeDefined();
+    const args = (review?.with as Record<string, unknown> | undefined)?.["claude_args"];
+    expect(typeof args, "the review step has claude_args").toBe("string");
+    const text = args as string;
+
+    const flags = text.match(/(?:^|\s)--settings(?=[\s=]|$)/g) ?? [];
+    expect(flags.length, "claude_args has exactly one --settings").toBe(1);
+    const value = /(?:^|\s)--settings\s+'([^']*)'(?=\s|$)/.exec(text);
+    expect(value, "--settings is followed by a single-quoted JSON string").not.toBeNull();
+    const settings = JSON.parse(value?.[1] ?? "") as unknown;
+    expect(settings, "--settings turns the sandbox off and nothing else").toEqual({
+      sandbox: { enabled: false },
+    });
+
+    const installs = steps
+      .filter((s) => typeof s.run === "string" && /bubblewrap|socat|bwrap/.test(s.run))
+      .map((s) => (typeof s.name === "string" ? s.name : "(unnamed step)"));
+    expect(installs, "steps that install or run a sandbox").toEqual([]);
   });
 });

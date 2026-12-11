@@ -188,7 +188,7 @@ Spec: `docs/specs/pr-loop.md`. A human merges every PR. Agents never merge, appr
 - **AI reviewer:** `.github/workflows/ai-review.yml` runs the `reviewer` agent on each non-draft PR from this repository and keeps one comment per PR, updated on each push. It is advisory, not a required check. A missing or invalid `Spec:` line fails it with a `pr-spec-path:` message.
 - The AI reviewer loads `.claude/` and `AGENTS.md` from the **base branch**: a change to the reviewer reaches CI only after it merges. Check its comments against the committed diff.
 - It needs the `ANTHROPIC_API_KEY` repository secret (human setup).
-- It installs `bubblewrap` and `socat` before the review step, so the reviewer starts with the sandbox on (see Guardrails).
+- It runs the reviewer with the sandbox off (`--settings '{"sandbox":{"enabled":false}}'` in `claude_args`): hosted runners lack `CAP_SYS_ADMIN` for the nested sandbox. The reviewer may run only its `--allowedTools` list plus the project `allow` rules, and credential hiding is off in CI. The job runs no `pnpm install`, so PR code does not run.
 - **CODEOWNERS:** `.github/CODEOWNERS` requests the maintainer's review. Requested, not required.
 - **Ruleset:** `docs/github/ruleset-main.json` blocks deletion and force-push on `main`, requires a PR and requires `check` to pass on an up-to-date branch. The maintainer applies it once, by hand; agents never do:
 
@@ -211,7 +211,7 @@ Sandbox (`sandbox`):
 - Excluded commands run outside the sandbox, but still pass the permission rules and the hooks: `git push *`, `git fetch *`, `git pull *`, `pnpm install*`, `docker *`, `pnpm test:e2e*`, `gh *`.
 - A chained command (`a && b`) runs sandboxed unless every part matches an excluded command.
 - Hidden from sandboxed commands (`credentials.envVars`, `mode: "deny"`): `GITHUB_TOKEN`, `GH_TOKEN`, `GITHUB_MCP_PAT`, `ANTHROPIC_API_KEY`, `NPM_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`. Excluded commands still see them, so `gh` and `git push` work.
-- Cloud sessions need `bubblewrap` and `socat` in the environment's setup script (human step). Without them the session fails at startup.
+- Cloud threads in a claude.ai project don't apply the repo's `.claude/settings.json`. A single-repository cloud session outside a project does, and needs `bubblewrap` and `socat` in its setup script (human step); without them it fails at startup.
 
 Permission rules (`permissions`):
 
