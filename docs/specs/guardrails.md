@@ -28,7 +28,7 @@ A bad agent run today is limited only by hooks, which are text checks and not a 
 - A test that every value in the `AGENTS.md` Limits table appears in the file the table names (the iteration caps).
 - `AGENTS.md` Guardrails section: the sandbox, the rules, the sandbox's side effects and their workarounds, and the one-worktree-per-session rule.
 - Exact steps for the maintainer to turn on GitHub secret scanning and push protection.
-- `.github/workflows/ai-review.yml`: a step that installs `bubblewrap` and `socat` before the review step, so the reviewer starts with the sandbox on. GitHub's Ubuntu runners can block unprivileged user namespaces through AppArmor, so the step also runs `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` (allowed to fail on a kernel without that key) and then checks that `bwrap --ro-bind / / true` exits 0. pr-loop AC-4 must still pass.
+- `.github/workflows/ai-review.yml`: the reviewer runs with the sandbox off. Its `claude_args` pass `--settings` with JSON that turns the sandbox off and denies `pnpm`, `npm`, `npx` and `node` (AC-13); it sits above project settings. GitHub's runners can't give the sandbox the nested user namespace it needs, so every sandboxed command failed there (AC-11). The reviewer is confined by its `--allowedTools` list plus the project's `permissions.allow` rules; credential hiding is off in CI (see Decisions, 2026-12-11). There is no sandbox install step. pr-loop AC-4 must still pass.
 
 **Out:** (each item says where it goes instead)
 
@@ -130,14 +130,16 @@ All test files are in `packages/harness/test/`.
 
 - **AC-11 (live procedure):** After merge, on the next PR, the `ai-review` job still posts its one comment with `gh pr comment`, with the sandbox settings loaded from `main`. Results recorded in this spec.
 
-- **AC-12:** Given `.github/workflows/ai-review.yml`, then a step before the review step installs `bubblewrap` and `socat`, sets the AppArmor sysctl and checks `bwrap` runs, and the pr-loop tests still pass. — `guardrails.test.ts`
+- ~~**AC-12:** Given `.github/workflows/ai-review.yml`, then a step before the review step installs `bubblewrap` and `socat`, sets the AppArmor sysctl and checks `bwrap` runs, and the pr-loop tests still pass.~~ Dropped 2026-12-11: replaced by AC-13 (see Decisions).
+- **AC-13:** Given `.github/workflows/ai-review.yml`, then the review step's `claude_args` has exactly one `--settings` whose JSON is `{"sandbox":{"enabled":false},"permissions":{"deny":["Bash(pnpm)","Bash(pnpm *)","Bash(npm *)","Bash(npx *)","Bash(node *)"]}}` (amended 2026-12-11, see Decisions), no step installs `bubblewrap` or `socat`, and the pr-loop tests still pass. — `guardrails.test.ts`
+- **AC-14 (live procedure):** After merge, on the next PR, the `ai-review` job runs `git diff` without a sandbox error and posts its one comment. Results recorded in this spec.
 
 ## Open questions
 
 Each has a default answer that applies if nobody answers.
 
 - **Fail closed everywhere, or only locally?** `failIfUnavailable: true` in the shared project settings also applies to the AI reviewer in CI and to cloud sessions. This cloud container has neither `bubblewrap` nor `socat`. → default: fail closed in project settings (the brief requires it), and:
-  - `ai-review.yml` installs `bubblewrap socat` before the review step;
+  - `ai-review.yml` installs `bubblewrap socat` before the review step (superseded 2026-12-11: the CI reviewer now runs with the sandbox off);
   - cloud sessions need both in the environment's setup script (human step).
 
   If the sandbox can't run in a cloud container at all, we stop and ask before merging.
@@ -147,12 +149,13 @@ Each has a default answer that applies if nobody answers.
 - **How `gh` keeps its token:** hiding `GH_TOKEN` and `GITHUB_TOKEN` from sandboxed commands would break `gh pr diff` and `gh pr comment` in the AI reviewer, and `gh` in cloud sessions. → default: add `gh *` to `excludedCommands`. `gh` then runs outside the sandbox with its token and still passes the permission rules and `merge-guard`. AC-11 proves the reviewer can still comment. The other option is to stop hiding the GitHub tokens.
 - **Lowering the risk of excluded commands:** → default: add `pnpm install*` and `pnpm test:e2e*` to `ask`, so a human sees each run. The other options are `--ignore-scripts` for installs, or accepting the gap.
 - **`pnpm test:e2e` outside the sandbox:** the product-owner decision of 2026-12-09 does not list it, but the brief does. → default: keep it excluded and record it as a decision when the spec is approved.
-- **`allow` list in CI:** the AI reviewer passes its own `--allowedTools`. → default: no change to `ai-review.yml` beyond the install step. Its strict allowlist already wins.
+- **`allow` list in CI:** the AI reviewer passes its own `--allowedTools`. → default: no change to `ai-review.yml` beyond the install step. Its strict allowlist already wins. (Superseded 2026-12-11, see Decisions.)
 
 ## Decisions
 
 Product-owner decisions, dated.
 
+- 2026-12-11: AC-11 showed that on GitHub's runners the sandbox starts but every sandboxed command fails (`apply-seccomp: write /proc/self/setgroups … caller must provide CAP_SYS_ADMIN`); only `gh` (excluded) worked. The product owner chose to turn the sandbox off for the CI reviewer only, with `--settings` in its `claude_args`; local sessions keep it. AC-12 is dropped for AC-13, and AC-14 checks the reviewer live. Also noted: per the Claude Code docs, cloud threads in a claude.ai project don't apply a repository's `.claude/settings.json` at all; single-repository cloud sessions outside a project do, and need `bubblewrap` and `socat`. With the sandbox off, its credential hiding is off in CI too, so any Bash command the reviewer may run sees `ANTHROPIC_API_KEY` and `GITHUB_TOKEN`. The reviewer may run its `--allowedTools` list plus the project's `permissions.allow` rules (loaded from the base branch). The AI review of PR #14 found that `pnpm check` runs `scripts/check.mjs` from the PR head before it needs `node_modules`, so a PR could run its own code there. So the CI `--settings` also denies `pnpm`, `npm`, `npx` and `node`, and AC-13 checks that exact JSON. The reviewer is left with Read, Grep, Glob, `git status`/`diff`/`log`/`show`/`branch` and `gh pr diff`/`comment`. Known gap (listed in `AGENTS.md`): with no sandbox, `git diff`/`log`/`show --output=<path>` can write files and Read can reach `/proc/self/environ`; only same-repository PRs run the job.
 - 2026-12-10: Spec approved by the product owner with every default:
   - fail closed in project settings; `ai-review.yml` installs `bubblewrap` and `socat`, and cloud sessions need both in the setup script (human step);
   - `gh *` runs outside the sandbox so `gh` keeps its token;
@@ -168,8 +171,10 @@ Product-owner decisions, dated.
 
 - hooks (approved; AC-13 pending): the guards stay; the rules add to them.
 - mcp (approved; AC-6 pending): `checkMcpConfig()` shares the token shapes.
-- pr-loop (approved; AC-9 pending): `ai-review.yml` gets the install step.
+- pr-loop (approved; AC-9 pending): `ai-review.yml` passes `--settings` to turn the sandbox off for the reviewer.
 
 ## Live procedure results
 
-Filled in after merge for AC-9, AC-10 and AC-11: date, command, result, link.
+Filled in after merge for AC-9, AC-10, AC-11 and AC-14: date, command, result, link.
+
+**AC-11 (2026-12-11):** failed in part. On [PR #13](https://github.com/sbush92/ai-bootstrap/pull/13) the `ai-review` job passed its install step and posted its one comment through `gh` (an excluded command), but every sandboxed command failed with `apply-seccomp: write /proc/self/setgroups (nested userns is capability-restricted; caller must provide CAP_SYS_ADMIN): Permission denied`, `git diff` included. Fixed by turning the sandbox off for the CI reviewer (Decisions, 2026-12-11; AC-13, AC-14).

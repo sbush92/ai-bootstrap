@@ -51,13 +51,13 @@ Agents open PRs, CI runs `pnpm check`, and a human merges. Today the PR body liv
 
 **AI reviewer workflow (`ai-review.yml`):**
 
-- Runs on `pull_request` events `opened`, `synchronize` and `ready_for_review`. A `concurrency` group per PR cancels an older run when a new push arrives.
+- Opt-in (amended 2026-12-11): runs only on the `pull_request` event `labeled`, and the job runs only when the label is `ai-review`. Adding the label reviews the PR once; to review again, remove the label and add it back. A `concurrency` group per PR cancels an older run.
 - Skips drafts, and skips PRs from forks (the head repository is not this repository): a fork's PR gets no secret and must not run with one.
 - Permissions: `contents: read`, `pull-requests: write`. Job timeout: 15 minutes.
 - Steps: check out with `actions/checkout@v7` (full history), run `pr-spec-path.mjs`, then run `claude-code-action` with:
-  - `anthropic_api_key` from the `ANTHROPIC_API_KEY` repository secret;
+  - `claude_code_oauth_token` from the `CLAUDE_CODE_OAUTH_TOKEN` repository secret (amended 2026-12-11), so the run uses the maintainer's Claude subscription. The maintainer makes the token with `claude setup-token`. No `anthropic_api_key`;
   - `github_token: ${{ secrets.GITHUB_TOKEN }}`, so the job needs no `id-token: write` and no GitHub App token exchange;
-  - `use_sticky_comment: true`, so later pushes update the same comment;
+  - `use_sticky_comment: true`, so a later label run updates the same comment;
   - a prompt that tells it to follow `.claude/agents/reviewer.md`, gives it only the spec path and the base ref, and tells it to post its report as **one** PR comment;
   - `--max-turns 30` and `--permission-mode default`, so the allowlist below is strict (the action's default mode is not);
   - a tool allowlist of exactly: `Read`, `Grep`, `Glob`, `Bash(git diff:*)`, `Bash(git log:*)`, `Bash(git show:*)`, `Bash(gh pr diff:*)`, `Bash(gh pr comment:*)`.
@@ -89,14 +89,14 @@ All test files are in `packages/harness/test/`.
   each failure → exit 1 with a `pr-spec-path:` line. — `pr-spec-path.test.ts`
 
 - **AC-4:** Given `.github/workflows/ai-review.yml`, when parsed, then:
-  - it triggers only on `pull_request` with types `opened`, `synchronize`, `ready_for_review`;
-  - the job's `if` skips drafts and forks;
+  - it triggers only on `pull_request` with types exactly `labeled` (amended 2026-12-11);
+  - the job's `if` requires the label name `ai-review`, and skips drafts and forks;
   - permissions are exactly `contents: read` and `pull-requests: write`;
   - `timeout-minutes` is 15;
   - checkout is `actions/checkout` v7 or later;
   - it runs `scripts/pr-spec-path.mjs` with `PR_BODY` from the event in `env`, and no `run:` step contains `${{` with `github.event.pull_request.body` or `.title`;
   - it has a `concurrency` group keyed on the PR with `cancel-in-progress: true`;
-  - it uses `anthropics/claude-code-action` pinned to a version, with `secrets.ANTHROPIC_API_KEY`, `github_token` from `secrets.GITHUB_TOKEN`, and `use_sticky_comment` true;
+  - it uses `anthropics/claude-code-action` pinned to a version, with `claude_code_oauth_token` from `secrets.CLAUDE_CODE_OAUTH_TOKEN` and no `anthropic_api_key` input, `github_token` from `secrets.GITHUB_TOKEN`, and `use_sticky_comment` true;
   - its `claude_args` has `--max-turns` equal to the CI reviewer value in the `AGENTS.md` Limits table, `--permission-mode default`, and an allowed-tools list equal to the eight tools above;
   - its prompt names `.claude/agents/reviewer.md` and asks for one comment.
 
@@ -104,11 +104,12 @@ All test files are in `packages/harness/test/`.
 
 - **AC-5:** Given `.github/CODEOWNERS`, then it has exactly one rule, `* @sbush92`. — `pr-loop.test.ts`
 - **AC-6:** Given `docs/github/ruleset-main.json`, then it targets the default branch, is `active`, has no bypass actors, and has rules `deletion`, `non_fast_forward`, `pull_request` (0 required approvals) and `required_status_checks` with exactly `check` and strict (up-to-date) on. — `pr-loop.test.ts`
-- **AC-7:** Given `AGENTS.md`, then the Pull requests section names the template, the AI reviewer, CODEOWNERS and the ruleset command; says to merge only after every check has finished; says the reviewer loads `.claude/` from the base branch; and the Limits table's CI reviewer row has a number and `.github/workflows/ai-review.yml`. — `pr-loop.test.ts`
-- **AC-8 (live procedure):** After merge, with the `ANTHROPIC_API_KEY` repository secret set:
+- **AC-7:** Given `AGENTS.md`, then the Pull requests section names the template, the AI reviewer, CODEOWNERS and the ruleset command; says the default review runs in session and the CI reviewer is opt-in with the `ai-review` label and the `CLAUDE_CODE_OAUTH_TOKEN` secret (amended 2026-12-11); says to merge only after every check has finished; says the reviewer loads `.claude/` from the base branch; and the Limits table's CI reviewer row has a number and `.github/workflows/ai-review.yml`. — `pr-loop.test.ts`
+- **AC-8 (live procedure):** After merge, with the reviewer's repository secret set. Cases 1 to 3 ran on `ANTHROPIC_API_KEY` and the old triggers, before the 2026-12-11 amendment; case 4 checks the amended workflow:
   1. Open a PR with a valid `Spec:` line → the `ai-review` job succeeds and posts exactly one comment in the reviewer's report format.
   2. Mark a PR as draft and push → the job is skipped.
   3. Open a PR whose body has no `Spec:` line → the job fails with a `pr-spec-path:` message, and no comment is posted.
+  4. (2026-12-11) With the `CLAUDE_CODE_OAUTH_TOKEN` secret set: a push to a PR without the `ai-review` label runs no review job; adding the label runs it once and posts one comment.
 
   Results recorded in this spec.
 
@@ -120,6 +121,7 @@ All test files are in `packages/harness/test/`.
   Results recorded in this spec.
 
 - **AC-10:** Given `.claude/agents/reviewer.md`, then it has an "In CI" section that names `.github/workflows/ai-review.yml`, allows exactly one PR comment with `gh pr comment` there, and says `pnpm check` is covered by the `check` job; and the subagents tests still pass (its frontmatter, tools and Never list are unchanged outside that section). — `pr-loop.test.ts`
+- **AC-11 (2026-12-11):** Given the `open-pr` skill, then before the commit its Steps run the `reviewer` subagent in session with only the spec path and the base ref (or reuse the last round from `implement-spec` when the diff has not changed since), stop on blocking findings, and put the verdict in the PR body under Commands run; and the PR template's Commands run section has a line for the in-session review. — `pr-loop.test.ts`
 
 ## Open questions
 
@@ -134,6 +136,12 @@ Each has a default answer that applies if nobody answers.
 ## Decisions
 
 Product-owner decisions, dated.
+
+- 2026-12-11: The product owner found the CI reviewer too costly on an API key, and asked to use the Claude subscription, keep the workflow as a portfolio example, keep it non-blocking and do reviews in session. So:
+  - the default review is the `reviewer` subagent, run in session by `open-pr` (and by `implement-spec`), with its verdict in the PR body (AC-11);
+  - `ai-review.yml` stays as an example, opt-in per PR with the `ai-review` label (AC-4);
+  - it authenticates with `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`, not `ANTHROPIC_API_KEY`;
+  - it stays advisory: only `check` is required.
 
 - 2026-12-10: Spec approved by the product owner with all five defaults:
   - only `check` is a required status check; the AI review is advisory;
@@ -153,7 +161,7 @@ Product-owner decisions, dated.
 - subagents (implemented): the `reviewer` agent's instructions and report format.
 - skills (implemented): `open-pr` writes the PR body.
 - hooks (approved; AC-13 pending): the hooks the reviewer action loads.
-- Product-owner decisions in `docs/harness-plan.md`: `ANTHROPIC_API_KEY` secret, CODEOWNERS requested not required, signing not required yet, ruleset applied by hand.
+- Product-owner decisions in `docs/harness-plan.md`: `CLAUDE_CODE_OAUTH_TOKEN` secret (was `ANTHROPIC_API_KEY` until 2026-12-11), CODEOWNERS requested not required, signing not required yet, ruleset applied by hand.
 
 ## Live procedure results
 

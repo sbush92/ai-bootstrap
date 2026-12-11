@@ -139,11 +139,7 @@ describe("pr-loop", () => {
 
     // Triggers.
     expect(Object.keys(workflow.on)).toEqual(["pull_request"]);
-    expect([...(workflow.on.pull_request?.types ?? [])].sort()).toEqual([
-      "opened",
-      "ready_for_review",
-      "synchronize",
-    ]);
+    expect([...(workflow.on.pull_request?.types ?? [])]).toEqual(["labeled"]);
 
     const job = workflow.jobs["ai-review"];
     expect(job, "a job named `ai-review`").toBeDefined();
@@ -151,6 +147,7 @@ describe("pr-loop", () => {
 
     // Skips drafts and forks.
     const jobIf = job.if ?? "";
+    expect(jobIf).toMatch(/github\.event\.label\.name\s*==\s*'ai-review'/);
     expect(jobIf).toContain("github.event.pull_request.draft");
     expect(jobIf).toMatch(
       /github\.event\.pull_request\.head\.repo\.full_name\s*==\s*github\.repository\b|github\.repository\s*==\s*github\.event\.pull_request\.head\.repo\.full_name/,
@@ -209,7 +206,10 @@ describe("pr-loop", () => {
     );
 
     const inputs = action?.with ?? {};
-    expect(String(inputs["anthropic_api_key"] ?? "")).toContain("secrets.ANTHROPIC_API_KEY");
+    expect(String(inputs["claude_code_oauth_token"] ?? "")).toContain(
+      "secrets.CLAUDE_CODE_OAUTH_TOKEN",
+    );
+    expect(inputs["anthropic_api_key"], "no API key input").toBeUndefined();
     expect(String(inputs["github_token"] ?? "")).toContain("secrets.GITHUB_TOKEN");
     expect([true, "true"]).toContain(inputs["use_sticky_comment"]);
 
@@ -288,6 +288,9 @@ describe("pr-loop", () => {
       "gh api -X POST repos/sbush92/ai-bootstrap/rulesets --input docs/github/ruleset-main.json",
       ".claude/",
       "base branch",
+      "in session",
+      "`ai-review` label",
+      "CLAUDE_CODE_OAUTH_TOKEN",
     ]) {
       expect(section, `Pull requests names ${text}`).toContain(text);
     }
@@ -323,5 +326,22 @@ describe("pr-loop", () => {
       expect(never).toContain(line);
     }
     expect(checkAgents(join(repoRoot, ".claude/agents"), read("AGENTS.md"))).toEqual([]);
+  });
+  it("AC-11: open-pr runs the reviewer in session before the commit and records its verdict; the template has a line for it", () => {
+    const steps = sectionText(read(".claude/skills/open-pr/SKILL.md"), "Steps");
+    const reviewAt = steps.search(/`reviewer`/);
+    const commitAt = steps.indexOf("git commit -F -");
+    expect(reviewAt, "Steps run the `reviewer` subagent").toBeGreaterThan(-1);
+    expect(reviewAt, "the review comes before the commit").toBeLessThan(commitAt);
+    const reviewStep = steps.slice(reviewAt, commitAt);
+    expect(reviewStep).toMatch(/only the spec path and the base ref/);
+    expect(reviewStep).toContain("implement-spec");
+    expect(reviewStep.toLowerCase()).toMatch(
+      /blocking findings[^.]*stop|stop[^.]*blocking findings/,
+    );
+    expect(reviewStep).toContain("Commands run");
+
+    const commandsRun = sectionText(read(TEMPLATE), "Commands run");
+    expect(commandsRun).toMatch(/^- Reviewer \(in session\)/m);
   });
 });

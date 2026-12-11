@@ -185,10 +185,11 @@ Token (human only):
 Spec: `docs/specs/pr-loop.md`. A human merges every PR. Agents never merge, approve or enable auto-merge.
 
 - **Template:** `.github/pull_request_template.md`. Every PR body fills it in, with exactly one `Spec: docs/specs/<slug>.md` line. The `open-pr` skill writes the same headings.
-- **AI reviewer:** `.github/workflows/ai-review.yml` runs the `reviewer` agent on each non-draft PR from this repository and keeps one comment per PR, updated on each push. It is advisory, not a required check. A missing or invalid `Spec:` line fails it with a `pr-spec-path:` message.
+- **Review in session (default):** `open-pr` runs the `reviewer` subagent in session before the commit, with only the spec path and the base ref, and puts its verdict in the PR body under Commands run. It costs no CI run.
+- **AI reviewer (opt-in example):** `.github/workflows/ai-review.yml` runs the `reviewer` agent only when a non-draft PR from this repository gets the `ai-review` label, and keeps one comment per PR. To review again, remove the label and add it back. It is advisory, not a required check. A missing or invalid `Spec:` line fails it with a `pr-spec-path:` message.
 - The AI reviewer loads `.claude/` and `AGENTS.md` from the **base branch**: a change to the reviewer reaches CI only after it merges. Check its comments against the committed diff.
-- It needs the `ANTHROPIC_API_KEY` repository secret (human setup).
-- It installs `bubblewrap` and `socat` before the review step, so the reviewer starts with the sandbox on (see Guardrails).
+- It needs the `CLAUDE_CODE_OAUTH_TOKEN` repository secret, so it runs on the maintainer's Claude subscription (human setup: run `claude setup-token` locally, then `gh secret set CLAUDE_CODE_OAUTH_TOKEN` and paste the token at the prompt). Create the label once with `gh label create ai-review`.
+- It runs the reviewer with the sandbox off: hosted runners lack `CAP_SYS_ADMIN` for the nested sandbox. The `--settings` JSON in `claude_args` turns the sandbox off and denies `pnpm`, `npm`, `npx` and `node`, so PR code (such as `scripts/check.mjs` behind `pnpm check`) does not run. The reviewer keeps its `--allowedTools`, and credential hiding is off in CI (see Known gaps under Guardrails). The job runs no `pnpm install`.
 - **CODEOWNERS:** `.github/CODEOWNERS` requests the maintainer's review. Requested, not required.
 - **Ruleset:** `docs/github/ruleset-main.json` blocks deletion and force-push on `main`, requires a PR and requires `check` to pass on an up-to-date branch. The maintainer applies it once, by hand; agents never do:
 
@@ -205,13 +206,13 @@ Spec: `docs/specs/guardrails.md`. Set in `.claude/settings.json`; `checkGuardrai
 
 Sandbox (`sandbox`):
 
-- `enabled: true`, `failIfUnavailable: true`, `allowUnsandboxedCommands: false`. Fails closed: Claude Code exits at startup if the sandbox can't start. On Linux it needs `bubblewrap` and `socat`.
+- `enabled: true`, `failIfUnavailable: true`, `allowUnsandboxedCommands: false`. Fails closed: Claude Code exits at startup if the sandbox can't start. On Linux it needs `bubblewrap` and `socat`. The CI reviewer is the exception: it runs with the sandbox off (see Pull requests).
 - Shell commands write only in the repo and the temp directory. There is no `allowWrite` entry.
 - Network allowlist (`network.allowedDomains`): `registry.npmjs.org`, `github.com`, `api.github.com`, `*.githubusercontent.com`. Any other host prompts the human.
 - Excluded commands run outside the sandbox, but still pass the permission rules and the hooks: `git push *`, `git fetch *`, `git pull *`, `pnpm install*`, `docker *`, `pnpm test:e2e*`, `gh *`.
 - A chained command (`a && b`) runs sandboxed unless every part matches an excluded command.
 - Hidden from sandboxed commands (`credentials.envVars`, `mode: "deny"`): `GITHUB_TOKEN`, `GH_TOKEN`, `GITHUB_MCP_PAT`, `ANTHROPIC_API_KEY`, `NPM_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`. Excluded commands still see them, so `gh` and `git push` work.
-- Cloud sessions need `bubblewrap` and `socat` in the environment's setup script (human step). Without them the session fails at startup.
+- Cloud threads in a claude.ai project don't apply the repo's `.claude/settings.json`. A single-repository cloud session outside a project does, and needs `bubblewrap` and `socat` in its setup script (human step); without them it fails at startup.
 
 Permission rules (`permissions`):
 
@@ -244,6 +245,7 @@ Known gaps:
 - A bare `git push` may not match `git push *`, so it may run sandboxed. Use `git push origin <branch>`.
 - Excluded commands run repo or dependency code without the sandbox, with tokens visible and no network fence: `pnpm install` (lifecycle scripts), `pnpm test:e2e` (any `*.e2e.test.ts`), `gh`, `git push`/`fetch`/`pull`, `docker`.
 - `ask` covers Edit and Write only. A Bash write (`sed -i AGENTS.md`) is not prompted; the sandbox still limits it to the repo.
+- The CI reviewer runs with the sandbox off, so nothing fences its writes: its allowed `git diff`/`log`/`show` accept `--output=<path>`, and its Read tool can read `/proc/self/environ` (the tokens). Only same-repository PRs run it; PR text can still carry prompt injection.
 - The credential scan ignores a token right after a letter, digit, `+`, `/`, `_` or `-`, so base64 hashes in `pnpm-lock.yaml` don't match. A token in a URL path (`https://ghp_…@github.com`) is missed; GitHub push protection (AC-10) is the backstop.
 
 ## Learning loop
