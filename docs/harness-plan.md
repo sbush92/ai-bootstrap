@@ -21,18 +21,19 @@ How this template's harness is built: one layer per PR, each with its own spec. 
 
 Product-owner decisions that apply across layers. Spec-level decisions live in each spec.
 
-| Date       | Decision                                                                                             |
-| ---------- | ---------------------------------------------------------------------------------------------------- |
-| 2026-12-09 | The repo is a reusable harness template.                                                             |
-| 2026-12-09 | Stack: TypeScript, Node 22, pnpm workspaces.                                                         |
-| 2026-12-09 | AI reviewer: `anthropics/claude-code-action` with an `ANTHROPIC_API_KEY` repository secret.          |
-| 2026-12-09 | CODEOWNERS `* @sbush92`; review requested, not required (single maintainer).                         |
-| 2026-12-09 | Signed commits not required yet; revisit after testing signing on one PR.                            |
-| 2026-12-09 | Sandbox network allowlist: npm registry, `github.com`, `api.github.com`, `*.githubusercontent.com`.  |
-| 2026-12-09 | Outside the sandbox: `git push`/`fetch`/`pull`, `pnpm install`, `docker`.                            |
-| 2026-12-09 | No migration-review rule (no database).                                                              |
-| 2026-12-09 | Weekly retro on Mondays, run by the maintainer from the auto-opened issue.                           |
-| 2026-12-09 | Branch ruleset on `main` is set by the maintainer by hand after Layer 9; agents provide exact steps. |
+| Date       | Decision                                                                                                                              |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-09 | The repo is a reusable harness template.                                                                                              |
+| 2026-12-09 | Stack: TypeScript, Node 22, pnpm workspaces.                                                                                          |
+| 2026-12-09 | AI reviewer: `anthropics/claude-code-action` with an `ANTHROPIC_API_KEY` secret. Superseded 2026-12-11.                               |
+| 2026-12-11 | Reviews run in session. The CI reviewer is an opt-in example (`ai-review` label) on a subscription token (`CLAUDE_CODE_OAUTH_TOKEN`). |
+| 2026-12-09 | CODEOWNERS `* @sbush92`; review requested, not required (single maintainer).                                                          |
+| 2026-12-09 | Signed commits not required yet; revisit after testing signing on one PR.                                                             |
+| 2026-12-09 | Sandbox network allowlist: npm registry, `github.com`, `api.github.com`, `*.githubusercontent.com`.                                   |
+| 2026-12-09 | Outside the sandbox: `git push`/`fetch`/`pull`, `pnpm install`, `docker`.                                                             |
+| 2026-12-09 | No migration-review rule (no database).                                                                                               |
+| 2026-12-09 | Weekly retro on Mondays, run by the maintainer from the auto-opened issue.                                                            |
+| 2026-12-09 | Branch ruleset on `main` is set by the maintainer by hand after Layer 9; agents provide exact steps.                                  |
 
 ## Repository facts
 

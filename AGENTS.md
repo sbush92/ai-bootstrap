@@ -185,9 +185,10 @@ Token (human only):
 Spec: `docs/specs/pr-loop.md`. A human merges every PR. Agents never merge, approve or enable auto-merge.
 
 - **Template:** `.github/pull_request_template.md`. Every PR body fills it in, with exactly one `Spec: docs/specs/<slug>.md` line. The `open-pr` skill writes the same headings.
-- **AI reviewer:** `.github/workflows/ai-review.yml` runs the `reviewer` agent on each non-draft PR from this repository and keeps one comment per PR, updated on each push. It is advisory, not a required check. A missing or invalid `Spec:` line fails it with a `pr-spec-path:` message.
+- **Review in session (default):** `open-pr` runs the `reviewer` subagent in session before the commit, with only the spec path and the base ref, and puts its verdict in the PR body under Commands run. It costs no CI run.
+- **AI reviewer (opt-in example):** `.github/workflows/ai-review.yml` runs the `reviewer` agent only when a non-draft PR from this repository gets the `ai-review` label, and keeps one comment per PR. To review again, remove the label and add it back. It is advisory, not a required check. A missing or invalid `Spec:` line fails it with a `pr-spec-path:` message.
 - The AI reviewer loads `.claude/` and `AGENTS.md` from the **base branch**: a change to the reviewer reaches CI only after it merges. Check its comments against the committed diff.
-- It needs the `ANTHROPIC_API_KEY` repository secret (human setup).
+- It needs the `CLAUDE_CODE_OAUTH_TOKEN` repository secret, so it runs on the maintainer's Claude subscription (human setup: run `claude setup-token` locally, then `gh secret set CLAUDE_CODE_OAUTH_TOKEN` and paste the token at the prompt). Create the label once with `gh label create ai-review`.
 - It runs the reviewer with the sandbox off: hosted runners lack `CAP_SYS_ADMIN` for the nested sandbox. The `--settings` JSON in `claude_args` turns the sandbox off and denies `pnpm`, `npm`, `npx` and `node`, so PR code (such as `scripts/check.mjs` behind `pnpm check`) does not run. The reviewer keeps its `--allowedTools`, and credential hiding is off in CI (see Known gaps under Guardrails). The job runs no `pnpm install`.
 - **CODEOWNERS:** `.github/CODEOWNERS` requests the maintainer's review. Requested, not required.
 - **Ruleset:** `docs/github/ruleset-main.json` blocks deletion and force-push on `main`, requires a PR and requires `check` to pass on an up-to-date branch. The maintainer applies it once, by hand; agents never do:

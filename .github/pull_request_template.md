@@ -16,6 +16,7 @@ Spec: docs/specs/<slug>.md
 ## Commands run
 
 - `pnpm check` → `check: passed (…)`
+- Reviewer (in session): <!-- verdict and round, for example "no blocking findings, round 2 of 2" -->
 - <!-- any other command run to verify, with its result -->
 
 ## Migrations

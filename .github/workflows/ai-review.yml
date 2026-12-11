@@ -1,17 +1,20 @@
 name: ai-review
 
 # Advisory AI review of a PR against its spec. Not a required check.
+# Opt-in: runs only when a PR gets the `ai-review` label. The default review
+# runs in session (open-pr skill). Uses a Claude subscription token from
+# `claude setup-token`, stored as the CLAUDE_CODE_OAUTH_TOKEN secret.
 # The action loads .claude/ and AGENTS.md from the base branch: a change to the
 # reviewer reaches CI only after it merges.
 
 on:
   pull_request:
-    types: [opened, synchronize, ready_for_review]
+    types: [labeled]
 
 jobs:
   ai-review:
-    # Skip drafts, and PRs from forks: a fork's PR gets no secret.
-    if: ${{ !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository }}
+    # Only for the `ai-review` label. Skip drafts, and PRs from forks: a fork's PR gets no secret.
+    if: ${{ github.event.label.name == 'ai-review' && !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -37,7 +40,7 @@ jobs:
       - name: Review
         uses: anthropics/claude-code-action@v1
         with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
           use_sticky_comment: true
           prompt: |
