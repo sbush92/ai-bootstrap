@@ -2,8 +2,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { headings, parseFrontmatter } from "./markdown.js";
 
-/** The four skills from docs/specs/skills.md. */
-export const SKILL_NAMES = ["write-spec", "implement-spec", "add-package", "open-pr"];
+/** The five skills from docs/specs/skills.md (retro: docs/specs/learning-loop.md). */
+export const SKILL_NAMES = ["write-spec", "implement-spec", "add-package", "open-pr", "retro"];
 
 /** The `##` sections every SKILL.md must have. */
 export const SKILL_SECTIONS = ["Read first", "Steps", "Never", "Stop and report if", "Report"];

@@ -6,7 +6,7 @@
 
 ## Status
 
-- **Exists:** this file, `CLAUDE.md`, the spec system (`docs/specs/`), the harness plan (`docs/harness-plan.md`), the check command, the pre-commit hook, CI, `packages/harness`, `packages/test-utils` (network guard, `cleanEnv()`), the test tiers (`docs/testing.md`), the subagents (`.claude/agents/`), the skills (`.claude/skills/`), the hooks (`.claude/hooks/`, `.claude/settings.json`), the read-only GitHub MCP server (`.mcp.json`), the PR loop (PR template, AI reviewer, CODEOWNERS, ruleset file) and the guardrails (sandbox, permission rules, credential scan).
+- **Exists:** this file, `CLAUDE.md`, the spec system (`docs/specs/`), the harness plan (`docs/harness-plan.md`), the check command, the pre-commit hook, CI, `packages/harness`, `packages/test-utils` (network guard, `cleanEnv()`), the test tiers (`docs/testing.md`), the subagents (`.claude/agents/`), the skills (`.claude/skills/`), the hooks (`.claude/hooks/`, `.claude/settings.json`), the read-only GitHub MCP server (`.mcp.json`), the PR loop (PR template, AI reviewer, CODEOWNERS, ruleset file), the guardrails (sandbox, permission rules, credential scan) and the learning loop (retro collector, weekly retro workflow, `retro` skill, `docs/retros/`).
 - **Planned:** everything else, one layer per PR, in the order in `docs/harness-plan.md`. Commands below marked _planned_ do not work yet.
 
 ## Commands
@@ -17,6 +17,7 @@ pnpm check                # packages → format → lint → typecheck → test;
 pnpm format               # fix formatting (Prettier)
 pnpm test:e2e             # every package's e2e tests (harness drills ~30 s); also in CI
 grep -rn "AC-3:" packages # find the test that proves a criterion
+pnpm retro:collect --since YYYY-MM-DD  # retro data for PRs merged since a date (needs gh signed in)
 ```
 
 ## Architecture map
@@ -40,9 +41,12 @@ grep -rn "AC-3:" packages # find the test that proves a criterion
 | `scripts/pr-spec-path.mjs`         | Finds and validates the PR body's `Spec:` line for `ai-review.yml`.                   |
 | `docs/github/ruleset-main.json`    | Ruleset for `main`. The maintainer applies it; see Pull requests.                     |
 | `.claude/agents/`                  | Subagents: `planner`, `test-writer`, `implementer`, `reviewer`.                       |
-| `.claude/skills/`                  | Skills: `write-spec`, `implement-spec`, `add-package`, `open-pr`.                     |
+| `.claude/skills/`                  | Skills: `write-spec`, `implement-spec`, `add-package`, `open-pr`, `retro`.            |
 | `.claude/hooks/`                   | Hooks: `run.sh` launcher, `secrets-guard`, `merge-guard`, `after-edit`, `stop-check`. |
 | `.claude/settings.json`            | Hooks, sandbox and permission rules. See Hooks and Guardrails.                        |
+| `scripts/retro-collect.mjs`        | Weekly retro data from `gh api`, behind `pnpm retro:collect`. See Learning loop.      |
+| `.github/workflows/retro.yml`      | Opens the weekly `Retro: week of <date>` issue. See Learning loop.                    |
+| `docs/retros/`                     | Retro files, `_template.md` and the lessons log (`README.md`).                        |
 
 ## Dependency rules
 
@@ -120,7 +124,7 @@ Rules for the main session:
 
 ## Skills
 
-Four skills in `.claude/skills/<name>/SKILL.md`. Spec: `docs/specs/skills.md`. Each has **Read first**, **Steps**, **Never**, **Stop and report if** and **Report**; `skills.test.ts` checks them.
+Five skills in `.claude/skills/<name>/SKILL.md`. Spec: `docs/specs/skills.md` (`retro`: `docs/specs/learning-loop.md`). Each has **Read first**, **Steps**, **Never**, **Stop and report if** and **Report**; `skills.test.ts` checks them.
 
 | Skill            | Use when                                                                    |
 | ---------------- | --------------------------------------------------------------------------- |
@@ -128,9 +132,9 @@ Four skills in `.claude/skills/<name>/SKILL.md`. Spec: `docs/specs/skills.md`. E
 | `implement-spec` | A spec is `approved` and the human asks to build it.                        |
 | `add-package`    | A change needs a new workspace package under `packages/`.                   |
 | `open-pr`        | The human asks to commit, push or open a PR.                                |
+| `retro`          | The weekly `Retro:` issue opens, or the human asks for a retro.             |
 
 - Follow the skill's Steps in order; don't re-derive the procedure from this file.
-- `retro` comes with the learning loop (Layer 11).
 
 ## Hooks
 
@@ -250,4 +254,15 @@ Known gaps:
 
 ## Learning loop
 
-Planned (Layer 11).
+Spec: `docs/specs/learning-loop.md`. Turns hand fixes into harness rules, once a week.
+
+- **Collector:** `pnpm retro:collect --since YYYY-MM-DD [--repo owner/name]` runs `scripts/retro-collect.mjs`. Read-only, Node built-ins only. It reads merged PRs, their commits, check runs and comments through `gh api` and prints a Markdown table: agent and human commits, CI and red runs, review rounds, bot comments, and a `human fix` / `red CI` flag. Errors are one `retro-collect:` line and exit 1.
+- **Weekly issue:** `.github/workflows/retro.yml` runs the collector Mondays at 15:00 UTC (and on `workflow_dispatch`) and opens a `Retro: week of <date>` issue labelled `retro`. It uses only `GITHUB_TOKEN`; no AI model runs in CI. Job timeout: 10 minutes (no agent runs there, so it is not in Limits).
+- **Retro:** a human runs the `retro` skill in session. It reads the issue, asks which tasks were fixed or steered by hand, finds each root cause, writes `docs/retros/<YYYY>-W<ww>.md` and adds to the lessons log in `docs/retros/README.md`. Small fixes go in the retro's PR; behaviour changes go through `write-spec`.
+- **Sandbox:** in a sandboxed session `GH_TOKEN` and `GITHUB_TOKEN` are hidden, so `pnpm retro:collect` may fail locally. Read the weekly issue instead, or run the collector where `gh` is signed in outside the sandbox.
+- **Human setup, once:** create the label, then try the workflow:
+
+  ```sh
+  gh label create retro
+  gh workflow run retro.yml
+  ```

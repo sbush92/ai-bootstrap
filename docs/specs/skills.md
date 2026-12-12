@@ -51,14 +51,14 @@ Each skill:
 
 ## Acceptance criteria
 
-- **AC-1:** Given `.claude/skills/`, when parsed, then exactly `write-spec`, `implement-spec`, `add-package` and `open-pr` exist, each with a `SKILL.md` whose frontmatter `name` equals its directory and whose `description` contains "Use when". — `packages/harness/test/skills.test.ts`
+- **AC-1:** Given `.claude/skills/`, when parsed, then exactly the five skills `write-spec`, `implement-spec`, `add-package`, `open-pr` and `retro` exist (amended 2026-12-11, see Decisions), each with a `SKILL.md` whose frontmatter `name` equals its directory and whose `description` contains "Use when". — `packages/harness/test/skills.test.ts`
 - **AC-2:** Given every `SKILL.md`, then it has the five `##` sections listed in Behaviour. — same file
 - **AC-3:** Given every `SKILL.md`, when each backticked repo path is resolved (a path containing `/` or ending in `.md`, `.ts`, `.json`, `.yml` or `.mjs`, without `<`, `*` or spaces), then the file or directory exists. — same file
 - **AC-4:** Given a fake skills directory with a name that differs from its directory, a missing section and a path to a missing file, when the checker runs, then it reports all three, each naming its skill. — same file
 - **AC-5:** Given `open-pr`, then its Never section forbids merging, approving, enabling auto-merge, force-pushing and pushing to `main`; its Steps cap CI fix rounds at 2; its Steps commit with `git commit -F -` and check the commit afterwards; and the Limits table's "CI fix rounds" row says 2 and is set in `.claude/skills/open-pr/SKILL.md`. — same file
 - **AC-6:** Given `open-pr` and `write-spec`, then each tells the agent to give the human exact commands for human-only steps, and `open-pr` tells it to list human setup under Risks. — same file
 - **AC-7:** Given `implement-spec`, then its Steps name `planner`, `test-writer`, `implementer` and `reviewer` in that order, say the reviewer gets only the spec path and base ref, and cap review rounds at 2. — same file
-- **AC-8:** Given `AGENTS.md`, then the Skills section names each of the four skills. — same file
+- **AC-8:** Given `AGENTS.md`, then the Skills section names each of the five skills (amended 2026-12-11, see Decisions). — same file
 - **AC-9 (live procedure):** This spec is built with `implement-spec`, so its run also records subagents AC-9. The results (plan approved, tests failing before implementation, review findings and rounds) are recorded in both specs.
 
 ## Open questions
@@ -75,6 +75,7 @@ Each skill:
   - `implement-spec` and `add-package` are added;
   - `open-pr` asks before watching a PR;
   - the PR body sections live in `open-pr` until Layer 9.
+- 2026-12-11: AC-1 and AC-8 amended from four skills to five, adding `retro`, as approved in `docs/specs/learning-loop.md`. AC numbers are unchanged.
 
 ## Dependencies
 
