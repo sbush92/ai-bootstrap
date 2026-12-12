@@ -15,6 +15,7 @@
     "typecheck": "pnpm -r run typecheck",
     "test": "pnpm -r run test",
     "test:e2e": "pnpm -r --if-present run test:e2e",
+    "retro:collect": "node scripts/retro-collect.mjs",
     "prepare": "simple-git-hooks"
   },
   "simple-git-hooks": {

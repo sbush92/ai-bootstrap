@@ -10,7 +10,7 @@ const load = () => import("../src/skills.js");
 
 const skillsDir = join(repoRoot, ".claude/skills");
 const agentsMd = readFileSync(join(repoRoot, "AGENTS.md"), "utf8");
-const NAMES = ["write-spec", "implement-spec", "add-package", "open-pr"] as const;
+const NAMES = ["write-spec", "implement-spec", "add-package", "open-pr", "retro"] as const;
 const SECTIONS = ["Read first", "Steps", "Never", "Stop and report if", "Report"];
 
 /** A skill's SKILL.md text, or "" when the file does not exist. */
@@ -51,7 +51,7 @@ describe("skills", () => {
     return { root, dir };
   }
 
-  it('AC-1: exactly the four skills exist, each with name equal to its directory and a "Use when" description', async () => {
+  it('AC-1: exactly the five skills exist, each with name equal to its directory and a "Use when" description', async () => {
     for (const name of NAMES) {
       const text = skill(name);
       expect(text, `.claude/skills/${name}/SKILL.md exists`).not.toBe("");
@@ -72,6 +72,7 @@ describe("skills", () => {
       "implement-spec": skillFile("implement-spec"),
       "add-package": skillFile("add-package"),
       "open-pr": skillFile("open-pr"),
+      retro: skillFile("retro"),
       "extra-skill": skillFile("extra-skill"),
     });
     rmSync(join(dir, "open-pr", "SKILL.md"));
@@ -112,6 +113,7 @@ describe("skills", () => {
       "implement-spec": skillFile("implement-spec"),
       "add-package": skillFile("add-package"),
       "open-pr": skillFile("open-pr"),
+      retro: skillFile("retro"),
     });
     expect(checkSkills(good.dir, good.root)).toEqual([]);
 
@@ -120,6 +122,7 @@ describe("skills", () => {
       "implement-spec": skillFile("implement-spec"),
       "add-package": skillFile("add-package"),
       "open-pr": skillFile("open-pr"),
+      retro: skillFile("retro"),
     });
     const errors = checkSkills(bad.dir, bad.root);
     expect(errors.some((e) => e.startsWith("write-spec") && e.includes("docs/gone.md"))).toBe(true);
@@ -135,6 +138,7 @@ describe("skills", () => {
       "implement-spec": skillFile("implement-spec", { skipSection: "Never" }),
       "add-package": skillFile("add-package", { body: "Read `docs/does-not-exist.md`." }),
       "open-pr": skillFile("open-pr", { body: "Read `docs/real.md`." }),
+      retro: skillFile("retro"),
     });
 
     const errors = checkSkills(dir, root);
@@ -202,7 +206,7 @@ describe("skills", () => {
     expect(steps).toContain("2 review rounds");
   });
 
-  it("AC-8: AGENTS.md Skills section names the four skills", () => {
+  it("AC-8: AGENTS.md Skills section names the five skills", () => {
     const section = sectionText(agentsMd, "Skills");
     for (const name of NAMES) {
       expect(section, `Skills section names ${name}`).toContain(`\`${name}\``);
